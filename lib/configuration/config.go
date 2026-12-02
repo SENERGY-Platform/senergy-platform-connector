@@ -33,10 +33,14 @@ import (
 )
 
 type ConfigStruct struct {
+	// FatalKafkaError ends the process on a failed kafka write. Off by default: the
+	// publish webhook answers the broker with an error instead, which rejects that
+	// one message, while a crash would reject the messages of every client
+	// (SNRGY-4698).
 	KafkaUrl           string
 	KafkaResponseTopic string
 	KafkaGroupName     string
-	FatalKafkaError    bool // "true" || "false"; "" -> "true", else -> "false"
+	FatalKafkaError    bool
 	Protocol           string
 
 	DeviceManagerUrl string

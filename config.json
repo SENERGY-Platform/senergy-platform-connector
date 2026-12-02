@@ -20,7 +20,7 @@
 
     "KafkaResponseTopic":"response",
     "KafkaEventTopic":"event",
-    "FatalKafkaError":true,
+    "FatalKafkaError":false,
 
     "AuthEndpoint":     "http://keycloak:8080",
     "AuthClientId":     "",

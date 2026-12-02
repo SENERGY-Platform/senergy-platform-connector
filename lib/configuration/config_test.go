@@ -35,3 +35,15 @@ func TestHandleEnvironmentVarsSetsKafkaTopicSettings(t *testing.T) {
 		t.Fatalf("topic configs not applied: %#v", config.KafkaTopicConfigs)
 	}
 }
+
+func TestShippedConfigKeepsRunningOnKafkaErrors(t *testing.T) {
+	t.Setenv("FATAL_KAFKA_ERROR", "")
+	config, err := LoadConfig("../../config.json")
+	if err != nil {
+		t.Fatalf("the shipped config.json must load: %v", err)
+	}
+	// one partition without a leader must not end the connection of every client (SNRGY-4698)
+	if config.FatalKafkaError {
+		t.Fatal("FatalKafkaError: expected the shipped config to keep running on a failed kafka write")
+	}
+}
