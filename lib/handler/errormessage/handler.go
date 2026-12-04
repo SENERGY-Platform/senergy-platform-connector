@@ -63,7 +63,7 @@ func (this *Handler) Publish(clientId string, user string, topic string, payload
 
 	token, err := this.connector.Security().GetCachedUserToken(user, model.RemoteInfo{})
 	if err != nil {
-		this.config.GetLogger().Error("unable to get user token", "error", err)
+		this.config.GetLogger().Error("unable to get user token", "error", err, "user", user, "clientId", clientId, "topic", topic)
 		return
 	}
 
@@ -106,19 +106,16 @@ func (this *Handler) Publish(clientId string, user string, topic string, payload
 	return handler.Rejected, errors.New("unknown error topic")
 }
 
-func (this *Handler) handleGeneralError(user string, clientId string, payload []byte) {
-	userId, err := this.connector.Security().GetUserId(user)
-	if err != nil {
-		this.config.GetLogger().Error("unable to get user id", "error", err)
-		return
-	}
+// handleGeneralError takes the user id from the token; it must not be looked up again, because
+// Security().GetUserId() searches keycloak by user name and never finds a user by its id
+func (this *Handler) handleGeneralError(userId string, clientId string, payload []byte) {
 	this.connector.HandleClientError(userId, clientId, string(payload))
 }
 
 func (this *Handler) handleDeviceError(token security.JwtToken, userId string, deviceId string, payload []byte) {
 	device, err := this.connector.IotCache.WithToken(token).GetDeviceByLocalId(deviceId)
 	if err != nil {
-		this.config.GetLogger().Error("unable to get user device", "error", err)
+		this.config.GetLogger().Error("unable to get user device", "error", err, "userId", userId, "localDeviceId", deviceId)
 		return
 	}
 	this.connector.HandleDeviceError(userId, device, string(payload))
@@ -127,7 +124,7 @@ func (this *Handler) handleDeviceError(token security.JwtToken, userId string, d
 func (this *Handler) handleCommandError(userId string, correlationId string, payload []byte) {
 	protocolMsg, err := this.correlation.Get(correlationId)
 	if err != nil {
-		this.config.GetLogger().Error("unable to get correlation", "error", err)
+		this.config.GetLogger().Error("unable to get correlation", "error", err, "userId", userId, "correlationId", correlationId)
 		return
 	}
 	this.connector.HandleCommandError(userId, protocolMsg, string(payload))

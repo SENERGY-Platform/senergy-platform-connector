@@ -71,7 +71,7 @@ func sendIgnoreRedirectAndNotification(writer http.ResponseWriter, connector *pl
 	sendIgnoreRedirect(writer, topic, msg)
 	userId, err := connector.Security().GetUserId(user)
 	if err != nil {
-		log.Println("ERROR: unable to get user id", err)
+		log.Println("ERROR: unable to get user id", err, "user:", user, "clientId:", clientId, "topic:", topic)
 		return
 	}
 	connector.HandleClientError(userId, clientId, "ignore message to "+topic+": "+msg)
