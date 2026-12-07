@@ -6,7 +6,7 @@ require (
 	github.com/SENERGY-Platform/analytics-fog-lib v1.1.29
 	github.com/SENERGY-Platform/api-docs-provider/lib/client v0.0.3
 	github.com/SENERGY-Platform/connection-check-v2/lib v0.0.2
-	github.com/SENERGY-Platform/converter v0.0.19
+	github.com/SENERGY-Platform/converter v0.0.33
 	github.com/SENERGY-Platform/device-repository v1.0.0
 	github.com/SENERGY-Platform/go-service-base/struct-logger v0.8.2
 	github.com/SENERGY-Platform/mgw-wmbus-dc v0.0.12
