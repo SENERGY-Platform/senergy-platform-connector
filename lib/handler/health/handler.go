@@ -31,12 +31,11 @@ import (
 	"github.com/SENERGY-Platform/platform-connector-lib/security"
 	"github.com/SENERGY-Platform/senergy-platform-connector/lib/configuration"
 	"github.com/SENERGY-Platform/senergy-platform-connector/lib/handler"
+	"github.com/SENERGY-Platform/senergy-platform-connector/lib/handler/hubaccess"
 )
 
 // TimeFormat is RFC3339Nano with a fixed-width fraction, so that the string order matches the time order.
 const TimeFormat = "2006-01-02T15:04:05.000000000Z07:00"
-
-const maxHubCheckCacheEntries = 100000
 
 var ErrReportTooLarge = errors.New("health report too large")
 var ErrInvalidReport = errors.New("health report is not a json object")
@@ -51,9 +50,7 @@ type TokenProvider interface {
 	GetCachedUserToken(username string, remoteInfo model.RemoteInfo) (token security.JwtToken, err error)
 }
 
-type HubChecker interface {
-	ExistsHub(id string, cred security.JwtToken) (exists bool, err error)
-}
+type HubChecker = hubaccess.HubChecker
 
 // Message is the Kafka message on GatewayHealthTopic, keyed by HubId.
 type Message struct {
@@ -74,8 +71,7 @@ type Handler struct {
 	config           Config
 	producerProvider ProducerProvider
 	tokens           TokenProvider
-	hubs             HubChecker
-	cache            *hubCheckCache
+	hubAccess        *hubaccess.Checker
 	now              func() time.Time
 	logger           *slog.Logger
 }
@@ -114,8 +110,7 @@ func New(config Config, producerProvider ProducerProvider, tokens TokenProvider,
 		config:           config,
 		producerProvider: producerProvider,
 		tokens:           tokens,
-		hubs:             hubs,
-		cache:            newHubCheckCache(config.HubCheckCacheDuration, maxHubCheckCacheEntries),
+		hubAccess:        hubaccess.NewChecker(hubs, config.HubCheckCacheDuration),
 		now:              time.Now,
 		logger:           logger,
 	}, nil
@@ -174,26 +169,8 @@ func (this *Handler) Publish(clientId string, user string, topic string, payload
 	return handler.Accepted, nil
 }
 
-// isAccessibleHub caches only positive results, so that a newly shared or created hub works immediately.
 func (this *Handler) isAccessibleHub(user string, hubId string, token security.JwtToken) (bool, error) {
-	// An empty or dot-segment id would make the HEAD request address another resource than a single hub.
-	if hubId == "" || hubId == "." || hubId == ".." {
-		return false, nil
-	}
-	key := hubCheckKey{user: user, hubId: hubId}
-	if this.cache.has(key, this.now()) {
-		return true, nil
-	}
-	// ExistsHub reports exists=true together with a transport error, so the error is checked first.
-	exists, err := this.hubs.ExistsHub(hubId, token)
-	if err != nil {
-		return false, err
-	}
-	if !exists {
-		return false, nil
-	}
-	this.cache.add(key, this.now())
-	return true, nil
+	return this.hubAccess.IsAccessible(user, hubId, token)
 }
 
 func isJsonObject(payload []byte) bool {
