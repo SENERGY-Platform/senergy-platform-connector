@@ -18,30 +18,45 @@ package fog
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
+	"regexp"
+	"slices"
+	"strings"
 
+	"github.com/SENERGY-Platform/analytics-fog-lib/lib/cloud"
 	analyticsFogUpstreamLib "github.com/SENERGY-Platform/analytics-fog-lib/lib/upstream"
 	platform_connector_lib "github.com/SENERGY-Platform/platform-connector-lib"
 	"github.com/SENERGY-Platform/platform-connector-lib/kafka"
+	"github.com/SENERGY-Platform/platform-connector-lib/model"
+	"github.com/SENERGY-Platform/platform-connector-lib/security"
 	"github.com/SENERGY-Platform/senergy-platform-connector/lib/handler"
-
-	"strings"
 )
 
 type ProducerProvider interface {
 	GetProducer(qos platform_connector_lib.Qos) (producer kafka.ProducerInterface, err error)
 }
 
-func NewHandler(producerProvider ProducerProvider, fogTopicPrefix string) *Handler {
+type TokenProvider interface {
+	GetCachedUserToken(username string, remoteInfo model.RemoteInfo) (token security.JwtToken, err error)
+}
+
+func NewHandler(producerProvider ProducerProvider, tokens TokenProvider, fogTopicPrefix string) *Handler {
 	return &Handler{
 		producerProvider: producerProvider,
+		tokens:           tokens,
 		fogTopicPrefix:   fogTopicPrefix,
 	}
 }
 
+// Handler authorizes the fog topics (SNRGY-5208). Admins, such as the analytics-flow-engine, may use every fog
+// topic. A user may use fog/analytics/<own user id>/..., and may publish operator results to
+// fog/analytics/upstream/messages/analytics-<operator name>, which the handler forwards to the kafka topic
+// analytics-<operator name>. Every other fog topic is refused.
 type Handler struct {
 	producerProvider ProducerProvider
+	tokens           TokenProvider
 	fogTopicPrefix   string
 }
 
@@ -54,7 +69,15 @@ const (
 	Error            = handler.Error
 )
 
-// the user param may be used in the future to check auth
+var ErrForeignFogTopic = errors.New("fog topic is not accessible by the user")
+var ErrInvalidUpstreamTarget = errors.New("upstream target is no analytics operator topic")
+
+// upstreamTarget is the kafka topic of an operator result: analytics-<operator name> in the legal characters of
+// kafka topic names, at most 249 of them
+var upstreamTarget = regexp.MustCompile(`^` + regexp.QuoteMeta(cloud.CloudAnalyticsKafkaTopicPrefix) + `[A-Za-z0-9._-]{1,239}$`)
+
+// Subscribe rejects without error; HandleTopicSubscribe would turn a non-nil error into handler.Error and
+// abort the whole subscription.
 func (this *Handler) Subscribe(clientId string, user string, topic string) (result Result, err error) {
 	if this == nil {
 		return Unhandled, nil
@@ -62,10 +85,16 @@ func (this *Handler) Subscribe(clientId string, user string, topic string) (resu
 	if !strings.HasPrefix(topic, this.fogTopicPrefix) {
 		return Unhandled, nil
 	}
-	return Accepted, nil
+	userId, admin, err := this.identify(user)
+	if err != nil {
+		return Error, err
+	}
+	if admin || isUserTopic(topic, userId) {
+		return Accepted, nil
+	}
+	return Rejected, nil
 }
 
-// the user param may be used in the future to check auth
 func (this *Handler) Publish(clientId string, user string, topic string, payload []byte, qos int, size float64) (result handler.Result, err error) {
 	if this == nil {
 		return Unhandled, nil
@@ -73,21 +102,25 @@ func (this *Handler) Publish(clientId string, user string, topic string, payload
 	if !strings.HasPrefix(topic, this.fogTopicPrefix) {
 		return Unhandled, nil
 	}
-
-	if !strings.HasPrefix(topic, this.fogTopicPrefix+"analytics/") {
+	if target, ok := strings.CutPrefix(topic, analyticsFogUpstreamLib.CloudUpstreamTopic+"/"); ok {
+		return this.forwardUpstream(target, payload, qos)
+	}
+	userId, admin, err := this.identify(user)
+	if err != nil {
+		return Error, err
+	}
+	if admin || isUserTopic(topic, userId) {
 		return Accepted, nil
 	}
+	return Rejected, ErrForeignFogTopic
+}
 
-	if !strings.HasPrefix(topic, analyticsFogUpstreamLib.CloudUpstreamTopic) {
-		return Accepted, nil
+// forwardUpstream produces an operator result to its kafka topic. The target is checked for every publisher,
+// because the handler produces with the rights of the connector.
+func (this *Handler) forwardUpstream(target string, payload []byte, qos int) (Result, error) {
+	if !upstreamTarget.MatchString(target) {
+		return Rejected, fmt.Errorf("%w: %q", ErrInvalidUpstreamTarget, target)
 	}
-
-	//both fog/analytics/upstream/messages/# and fog/analytics/+/upstream/# exist
-	//the connector only handles fog/analytics/upstream fog/analytics/upstream/messages/#
-	//but allows fog/analytics/upstream/messages/# to enable other services to consume fog/analytics/upstream/messages/#
-
-	target := strings.Replace(topic, analyticsFogUpstreamLib.CloudUpstreamTopic+"/", "", 1)
-
 	key, err := this.getKey(payload)
 	if err != nil {
 		return Error, fmt.Errorf("unsupported message format: %w", err)
@@ -96,13 +129,30 @@ func (this *Handler) Publish(clientId string, user string, topic string, payload
 	if err != nil {
 		return Error, err
 	}
-
 	log.Printf("Try to publish to: %s", target)
 	err = producer.ProduceWithKey(target, string(payload), key)
 	if err != nil {
 		return Error, err
 	}
 	return Accepted, nil
+}
+
+// isUserTopic reports whether the topic lies under fog/analytics/<userId>/. A wildcard in the user level never
+// matches, because a user id contains neither + nor #.
+func isUserTopic(topic string, userId string) bool {
+	return userId != "" && strings.HasPrefix(topic, cloud.CloudAnalyticsMQTTTopicPrefix+userId+"/")
+}
+
+func (this *Handler) identify(user string) (userId string, admin bool, err error) {
+	token, err := this.tokens.GetCachedUserToken(user, model.RemoteInfo{})
+	if err != nil {
+		return "", false, err
+	}
+	payload, err := token.GetPayload()
+	if err != nil {
+		return "", false, err
+	}
+	return payload.UserId, slices.Contains(payload.RealmAccess.Roles, "admin"), nil
 }
 
 type KeyWrapper struct {

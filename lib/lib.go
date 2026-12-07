@@ -211,7 +211,7 @@ func Start(ctx context.Context, config configuration.Config, waitingRoom event.W
 		errormessage.New(config, connector, correlationservice, m),
 	}
 	if config.FogHandlerTopicPrefix != "" && config.FogHandlerTopicPrefix != "-" {
-		handlers = append(handlers, fog.NewHandler(connector, config.FogHandlerTopicPrefix))
+		handlers = append(handlers, fog.NewHandler(connector, connector.Security(), config.FogHandlerTopicPrefix))
 	}
 	if health.Enabled(config.HealthTopic) {
 		healthHandler, err := health.NewFromConfig(config, connector, connector.Security(), connector.Iot())
