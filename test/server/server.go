@@ -58,6 +58,15 @@ func New(ctx context.Context, wg *sync.WaitGroup, startConfig configuration.Conf
 func NewWithBrokerOptions(ctx context.Context, wg *sync.WaitGroup, startConfig configuration.Config, mqttVersion client.MqttVersion, brokerOptions docker.VernemqttOptions) (config configuration.Config, brokerUrlForClients string, websocketUrl string, err error) {
 	config = startConfig
 
+	// the login webhook knows no admin without client id and accepts the admin only with the client secret;
+	// the auth mock accepts any client credentials
+	if config.AuthClientId == "" {
+		config.AuthClientId = "connector"
+	}
+	if config.AuthClientSecret == "" {
+		config.AuthClientSecret = "secret"
+	}
+
 	err = auth.Mock(config, ctx)
 	if err != nil {
 		return config, "", "", err

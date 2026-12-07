@@ -17,6 +17,7 @@
 package vernemqtt
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -90,7 +91,7 @@ func login(writer http.ResponseWriter, request *http.Request, config configurati
 	}
 
 	//log.Println("DEBUG: /login", msg)
-	if msg.Username != config.AuthClientId {
+	if !isAdminLogin(config, msg.Username) {
 		if (!msg.CleanSession && !msg.CleanStart) && config.ForceCleanSession && !contains(config.CleanSessionAllowUserList, msg.Username) {
 			sendError(writer, "expect clean session", config.Debug)
 			return
@@ -138,7 +139,10 @@ func login(writer http.ResponseWriter, request *http.Request, config configurati
 			}
 			return
 		}
-	} else if msg.Password != config.AuthClientSecret && authenticationMethod == "password" {
+	} else if !isAdminPassword(config, msg.Password) {
+		// regardless of the auth method: on a listener without client certificate, such as the plain tcp
+		// listener of the broker, the client id alone would grant access to every topic
+		logger.Info("refuse admin login: wrong password", "action", "login", "peerAddr", msg.PeerAddr, "clientId", msg.ClientId)
 		sendError(writer, "access denied", config.Debug)
 		return
 	}
@@ -147,6 +151,17 @@ func login(writer http.ResponseWriter, request *http.Request, config configurati
 	if err != nil {
 		config.GetLogger().Debug("ERROR: InitWebhooks::login unable to fprint", "error", err)
 	}
+}
+
+// isAdminLogin reports whether username names the connector's own client, which may publish and subscribe to
+// every topic. An empty AuthClientId names no admin, otherwise every login without username would be one.
+func isAdminLogin(config configuration.Config, username string) bool {
+	return config.AuthClientId != "" && username == config.AuthClientId
+}
+
+// isAdminPassword compares in constant time. An empty AuthClientSecret accepts no password.
+func isAdminPassword(config configuration.Config, password string) bool {
+	return config.AuthClientSecret != "" && subtle.ConstantTimeCompare([]byte(password), []byte(config.AuthClientSecret)) == 1
 }
 
 // tokenLogin handles the login on the token login mountpoint: the password is a Keycloak access token of the user
