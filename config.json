@@ -56,6 +56,7 @@
     "GatewayHealthTopic": "gateway_health",
     "HealthHubCheckCacheDuration": "10m",
     "HealthMaxPayloadSize": 65536,
+    "ProcessHubCheckCacheDuration": "10m",
 
     "KafkaPartitionNum": 1,
     "KafkaReplicationFactor": 1,

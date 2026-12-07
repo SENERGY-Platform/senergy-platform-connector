@@ -165,6 +165,42 @@ func TestProcessHandler(t *testing.T) {
 		return
 	}
 
+	// a client id equal to a hub id grants no access to the hub (SNRGY-5210); the hub is unknown, so the
+	// device repository answers the access check of "user" with 404
+	foreignHubId := "urn:infai:ses:hub:not-accessible"
+	foreignSync := paho.NewClient(paho.NewClientOptions().
+		SetUsername("user").
+		SetPassword("user").
+		SetClientID(foreignHubId).
+		SetCleanSession(true).
+		AddBroker(config.MqttBroker))
+	token = foreignSync.Connect()
+	if !token.WaitTimeout(10*time.Second) || token.Error() != nil {
+		t.Error("foreignSync connect", token.Error())
+		return
+	}
+	foreignSyncReceived := 0
+	subToken := foreignSync.Subscribe("processes/"+foreignHubId+"/#", 2, func(_ paho.Client, message paho.Message) {
+		mux.Lock()
+		defer mux.Unlock()
+		foreignSyncReceived++
+	})
+	if !subToken.WaitTimeout(10 * time.Second) {
+		t.Error("timeout")
+		return
+	}
+	if subToken.Error() == nil && subToken.(*paho.SubscribeToken).Result()["processes/"+foreignHubId+"/#"] != 128 {
+		t.Error("subscription to the hub of the client id must be rejected", subToken.(*paho.SubscribeToken).Result())
+	}
+	// a rejected publish is redirected to ignored/..., so it must not reach adminSync on processes/#
+	token = foreignSync.Publish("processes/"+foreignHubId+"/deployment", 2, false, "foreign publish")
+	token.WaitTimeout(10 * time.Second)
+	token = adminSync.Publish("processes/"+foreignHubId+"/deployment", 2, false, "admin publish to foreign hub")
+	if !token.WaitTimeout(10 * time.Second) {
+		t.Error("timeout")
+		return
+	}
+
 	token = clientSync.Publish("processes/"+c.HubId+"/deployment", 2, false, "client publish")
 	if !token.WaitTimeout(10 * time.Second) {
 		t.Error("timeout")
@@ -180,25 +216,35 @@ func TestProcessHandler(t *testing.T) {
 	//wait for both publishes to reach all three subscribers, then settle so a
 	//surplus message is still caught by the comparisons below
 	expected := map[string][]string{"processes/" + c.HubId + "/deployment": {"client publish", "admin publish"}}
+	// the admin subscriptions span all hubs; they see the admin publish to the foreign hub, but not the foreign publish
+	expectedAdmin := map[string][]string{
+		"processes/" + c.HubId + "/deployment":      {"client publish", "admin publish"},
+		"processes/" + foreignHubId + "/deployment": {"admin publish to foreign hub"},
+	}
 	waitFor(60*time.Second, func() bool {
 		mux.Lock()
 		defer mux.Unlock()
 		return len(adminSyncAll["processes/"+c.HubId+"/deployment"]) >= 2 &&
 			len(sharedAdminAll["processes/"+c.HubId+"/deployment"]) >= 2 &&
-			len(clientSyncAll["processes/"+c.HubId+"/deployment"]) >= 2
+			len(clientSyncAll["processes/"+c.HubId+"/deployment"]) >= 2 &&
+			len(adminSyncAll["processes/"+foreignHubId+"/deployment"]) >= 1 &&
+			len(sharedAdminAll["processes/"+foreignHubId+"/deployment"]) >= 1
 	})
 	time.Sleep(settleTime)
 
 	mux.Lock()
 	defer mux.Unlock()
 
-	if !reflect.DeepEqual(adminSyncAll, expected) {
+	if !reflect.DeepEqual(adminSyncAll, expectedAdmin) {
 		t.Error(adminSyncAll)
 	}
-	if !reflect.DeepEqual(sharedAdminAll, expected) {
+	if !reflect.DeepEqual(sharedAdminAll, expectedAdmin) {
 		t.Error(sharedAdminAll)
 	}
 	if !reflect.DeepEqual(clientSyncAll, expected) {
 		t.Error(clientSyncAll)
+	}
+	if foreignSyncReceived != 0 {
+		t.Error("client without access to the hub received", foreignSyncReceived, "messages")
 	}
 }

@@ -195,11 +195,17 @@ func Start(ctx context.Context, config configuration.Config, waitingRoom event.W
 		return err
 	}
 
+	processHandler, err := process.NewFromConfig(config, connector)
+	if err != nil {
+		config.GetLogger().Error("unable to init process handler", "error", err)
+		return err
+	}
+
 	handlers := []handler.Handler{
 		event.New(config, connector, waitingRoom),
 		response.New(config, connector, correlationservice),
 		command.New(config, connector, logger),
-		process.New(connector),
+		processHandler,
 		export.New(connector.Security()),
 		notifications.New(connector.Security()),
 		errormessage.New(config, connector, correlationservice, m),

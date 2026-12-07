@@ -99,6 +99,9 @@ type ConfigStruct struct {
 	HealthHubCheckCacheDuration string
 	HealthMaxPayloadSize        int64
 
+	// ProcessHubCheckCacheDuration is how long a positive hub access check of the process handler is reused; "0s" disables the cache
+	ProcessHubCheckCacheDuration string
+
 	KafkaPartitionNum      int
 	KafkaReplicationFactor int
 

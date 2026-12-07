@@ -18,34 +18,58 @@ package process
 
 import (
 	"errors"
+	"fmt"
+	"strings"
+	"time"
+
 	platform_connector_lib "github.com/SENERGY-Platform/platform-connector-lib"
 	"github.com/SENERGY-Platform/platform-connector-lib/model"
 	"github.com/SENERGY-Platform/platform-connector-lib/security"
+	"github.com/SENERGY-Platform/senergy-platform-connector/lib/configuration"
 	"github.com/SENERGY-Platform/senergy-platform-connector/lib/handler"
-	"strings"
+	"github.com/SENERGY-Platform/senergy-platform-connector/lib/handler/hubaccess"
 )
 
-func New(connector *platform_connector_lib.Connector) *Handler {
-	return &Handler{connector: connector}
+type TokenProvider interface {
+	GetCachedUserToken(username string, remoteInfo model.RemoteInfo) (token security.JwtToken, err error)
+}
+
+type HubAccess interface {
+	IsAccessible(user string, hubId string, token security.JwtToken) (bool, error)
+}
+
+func NewFromConfig(config configuration.Config, connector *platform_connector_lib.Connector) (*Handler, error) {
+	cacheDuration, err := time.ParseDuration(config.ProcessHubCheckCacheDuration)
+	if err != nil {
+		return nil, fmt.Errorf("invalid ProcessHubCheckCacheDuration: %w", err)
+	}
+	return New(connector.Security(), hubaccess.NewChecker(connector.Iot(), cacheDuration)), nil
+}
+
+func New(tokens TokenProvider, hubs HubAccess) *Handler {
+	return &Handler{tokens: tokens, hubs: hubs}
 }
 
 type Handler struct {
-	connector *platform_connector_lib.Connector
+	tokens TokenProvider
+	hubs   HubAccess
 }
 
 func (this *Handler) Subscribe(clientId string, user string, topic string) (result handler.Result, err error) {
-	return this.checkTopicAccess(clientId, user, topic)
+	return this.checkTopicAccess(user, topic)
 }
 
 func (this *Handler) Publish(clientId string, user string, topic string, payload []byte, qos int, size float64) (result handler.Result, err error) {
-	return this.checkTopicAccess(clientId, user, topic)
+	return this.checkTopicAccess(user, topic)
 }
 
-func (this *Handler) checkTopicAccess(clientId string, user string, topic string) (result handler.Result, err error) {
+// checkTopicAccess allows processes/{hubId}/... to admins and to users with access to the hub. The client id
+// plays no part: a client chooses it freely (SNRGY-5210).
+func (this *Handler) checkTopicAccess(user string, topic string) (result handler.Result, err error) {
 	if !strings.HasPrefix(topic, "processes/") {
 		return handler.Unhandled, nil
 	}
-	token, err := this.connector.Security().GetCachedUserToken(user, model.RemoteInfo{})
+	token, err := this.tokens.GetCachedUserToken(user, model.RemoteInfo{})
 	if err != nil {
 		return handler.Error, err
 	}
@@ -64,16 +88,13 @@ func (this *Handler) checkTopicAccess(clientId string, user string, topic string
 	if hubId == "+" || hubId == "#" {
 		return handler.Rejected, NonAdminRequestToPlaceholderTopicError //admins may access these topic but those are already accepted for everything
 	}
-	if clientId != hubId {
-		exists, err := this.connector.Iot().ExistsHub(hubId, token) //existence check implies access check
-		if err != nil {
-			return handler.Error, err
-		}
-		if !exists {
-			return handler.Rejected, HubAccessDeniedError
-		}
+	accessible, err := this.hubs.IsAccessible(user, hubId, token)
+	if err != nil {
+		return handler.Error, err
 	}
-
+	if !accessible {
+		return handler.Rejected, HubAccessDeniedError
+	}
 	return handler.Accepted, nil
 }
 
