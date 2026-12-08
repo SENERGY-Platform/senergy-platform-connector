@@ -171,7 +171,8 @@ type ConfigStruct struct {
 
 	ApiDocsProviderBaseUrl string
 
-	VmqAdminApiUrl         string
+	// VmqAdminApiUrl carries the API key of the VerneMQ management API as user info
+	VmqAdminApiUrl         string `config:"secret"`
 	DisconnectCommandDelay string
 
 	// KeycloakCertUrl is the JWKS url of the realm (.../protocol/openid-connect/certs) that verifies the

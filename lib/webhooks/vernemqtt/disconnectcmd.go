@@ -18,6 +18,7 @@ package vernemqtt
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -119,11 +120,11 @@ func listSessionsClientIds(apiUrl string, query string) (result []string, err er
 	path := "/api/v1/session/show" + query
 	req, err := http.NewRequest("GET", apiUrl+path, nil)
 	if err != nil {
-		return nil, fmt.Errorf("ubable to get user sessions: %w", err)
+		return nil, fmt.Errorf("ubable to get user sessions: %w", redactUrlError(err))
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("ubable to get user sessions: %w", err)
+		return nil, fmt.Errorf("ubable to get user sessions: %w", redactUrlError(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
@@ -147,11 +148,11 @@ func disconnectClient(apiUrl string, clientId string) (err error) {
 	endpoint := fmt.Sprintf("%s/api/v1/session/disconnect?client-id=%s&--cleanup", apiUrl, url.QueryEscape(clientId))
 	req, err := http.NewRequest("GET", endpoint, nil)
 	if err != nil {
-		return fmt.Errorf("ubable to disconnect client session: %w", err)
+		return fmt.Errorf("ubable to disconnect client session: %w", redactUrlError(err))
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("ubable to disconnect client session: %w", err)
+		return fmt.Errorf("ubable to disconnect client session: %w", redactUrlError(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
@@ -160,6 +161,31 @@ func disconnectClient(apiUrl string, clientId string) (err error) {
 		return err
 	}
 	return nil
+}
+
+// redactUrlError returns a copy of the *url.Error in err without the user info of its url; err itself is left
+// unchanged. The VerneMQ management API takes its key as user name without password, which net/http leaves in
+// its errors, because it redacts passwords only. Errors wrapping the *url.Error are not rebuilt: the copy
+// replaces them, because their own text would repeat the url. Op and the cause are kept, so errors.Is and
+// errors.As still see timeouts and network errors.
+func redactUrlError(err error) error {
+	var urlErr *url.Error
+	if !errors.As(err, &urlErr) {
+		return err
+	}
+	return &url.Error{Op: urlErr.Op, URL: redactUserInfo(urlErr.URL), Err: urlErr.Err}
+}
+
+func redactUserInfo(rawUrl string) string {
+	u, err := url.Parse(rawUrl)
+	if err != nil {
+		return "<unparsable url>"
+	}
+	if u.User == nil {
+		return rawUrl
+	}
+	u.User = url.User("xxxxx")
+	return u.String()
 }
 
 type SubscriptionWrapper struct {

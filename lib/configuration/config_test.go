@@ -17,6 +17,9 @@
 package configuration
 
 import (
+	"bytes"
+	"log"
+	"strings"
 	"testing"
 )
 
@@ -45,5 +48,30 @@ func TestShippedConfigKeepsRunningOnKafkaErrors(t *testing.T) {
 	// one partition without a leader must not end the connection of every client (SNRGY-4698)
 	if config.FatalKafkaError {
 		t.Fatal("FatalKafkaError: expected the shipped config to keep running on a failed kafka write")
+	}
+}
+
+// The VerneMQ management API url carries the API key; the environment routine must set it without logging it.
+func TestHandleEnvironmentVarsDoesNotLogVmqAdminApiUrl(t *testing.T) {
+	const apiUrl = "http://test-api-key@vernemq:8888"
+	t.Setenv("VMQ_ADMIN_API_URL", apiUrl)
+	t.Setenv("DISCONNECT_COMMAND_DELAY", "1s")
+
+	buf := &bytes.Buffer{}
+	original := log.Writer()
+	log.SetOutput(buf)
+	config := &ConfigStruct{}
+	HandleEnvironmentVars(config)
+	log.SetOutput(original)
+
+	if config.VmqAdminApiUrl != apiUrl {
+		t.Fatalf("VmqAdminApiUrl not applied: %q", config.VmqAdminApiUrl)
+	}
+	out := buf.String()
+	if !strings.Contains(out, "DISCONNECT_COMMAND_DELAY") {
+		t.Fatalf("expected the log to show a field without the secret tag, got %q", out)
+	}
+	if strings.Contains(out, "test-api-key") {
+		t.Fatalf("the log shows the API key: %q", out)
 	}
 }
