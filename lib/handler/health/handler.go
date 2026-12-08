@@ -31,7 +31,7 @@ import (
 	"github.com/SENERGY-Platform/platform-connector-lib/security"
 	"github.com/SENERGY-Platform/senergy-platform-connector/lib/configuration"
 	"github.com/SENERGY-Platform/senergy-platform-connector/lib/handler"
-	"github.com/SENERGY-Platform/senergy-platform-connector/lib/handler/hubaccess"
+	"github.com/SENERGY-Platform/senergy-platform-connector/lib/handler/accesscheck"
 )
 
 // TimeFormat is RFC3339Nano with a fixed-width fraction, so that the string order matches the time order.
@@ -50,7 +50,9 @@ type TokenProvider interface {
 	GetCachedUserToken(username string, remoteInfo model.RemoteInfo) (token security.JwtToken, err error)
 }
 
-type HubChecker = hubaccess.HubChecker
+type HubChecker interface {
+	ExistsHub(id string, cred security.JwtToken) (exists bool, err error)
+}
 
 // Message is the Kafka message on GatewayHealthTopic, keyed by HubId.
 type Message struct {
@@ -71,7 +73,7 @@ type Handler struct {
 	config           Config
 	producerProvider ProducerProvider
 	tokens           TokenProvider
-	hubAccess        *hubaccess.Checker
+	hubAccess        *accesscheck.Checker
 	now              func() time.Time
 	logger           *slog.Logger
 }
@@ -110,7 +112,7 @@ func New(config Config, producerProvider ProducerProvider, tokens TokenProvider,
 		config:           config,
 		producerProvider: producerProvider,
 		tokens:           tokens,
-		hubAccess:        hubaccess.NewChecker(hubs, config.HubCheckCacheDuration),
+		hubAccess:        accesscheck.NewChecker(hubs.ExistsHub, config.HubCheckCacheDuration),
 		now:              time.Now,
 		logger:           logger,
 	}, nil

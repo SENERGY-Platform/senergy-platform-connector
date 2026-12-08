@@ -27,7 +27,7 @@ import (
 	"github.com/SENERGY-Platform/platform-connector-lib/security"
 	"github.com/SENERGY-Platform/senergy-platform-connector/lib/configuration"
 	"github.com/SENERGY-Platform/senergy-platform-connector/lib/handler"
-	"github.com/SENERGY-Platform/senergy-platform-connector/lib/handler/hubaccess"
+	"github.com/SENERGY-Platform/senergy-platform-connector/lib/handler/accesscheck"
 )
 
 type TokenProvider interface {
@@ -43,7 +43,7 @@ func NewFromConfig(config configuration.Config, connector *platform_connector_li
 	if err != nil {
 		return nil, fmt.Errorf("invalid ProcessHubCheckCacheDuration: %w", err)
 	}
-	return New(connector.Security(), hubaccess.NewChecker(connector.Iot(), cacheDuration)), nil
+	return New(connector.Security(), accesscheck.NewChecker(connector.Iot().ExistsHub, cacheDuration)), nil
 }
 
 func New(tokens TokenProvider, hubs HubAccess) *Handler {

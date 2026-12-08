@@ -26,7 +26,7 @@ import (
 	"github.com/SENERGY-Platform/platform-connector-lib/model"
 	"github.com/SENERGY-Platform/platform-connector-lib/security"
 	"github.com/SENERGY-Platform/senergy-platform-connector/lib/handler"
-	"github.com/SENERGY-Platform/senergy-platform-connector/lib/handler/hubaccess"
+	"github.com/SENERGY-Platform/senergy-platform-connector/lib/handler/accesscheck"
 )
 
 const ownHub = "urn:infai:ses:hub:own"
@@ -76,7 +76,7 @@ func newTestHandler(cacheDuration time.Duration) (*Handler, *mockHubs) {
 		"user":  testToken(`{"sub":"user-id","realm_access":{"roles":["user"]}}`),
 		"admin": testToken(`{"sub":"admin-id","realm_access":{"roles":["user","admin"]}}`),
 	}
-	return New(tokens, hubaccess.NewChecker(hubs, cacheDuration)), hubs
+	return New(tokens, accesscheck.NewChecker(hubs.ExistsHub, cacheDuration)), hubs
 }
 
 type call func(h *Handler, clientId string, user string, topic string) (handler.Result, error)

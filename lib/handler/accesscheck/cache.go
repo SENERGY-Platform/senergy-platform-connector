@@ -14,36 +14,36 @@
  * limitations under the License.
  */
 
-package hubaccess
+package accesscheck
 
 import (
 	"sync"
 	"time"
 )
 
-type hubCheckKey struct {
-	user  string
-	hubId string
+type checkKey struct {
+	user string
+	id   string
 }
 
-// hubCheckCache remembers positive hub access checks until their expiry; it never holds more than maxEntries.
-type hubCheckCache struct {
+// checkCache remembers positive access checks until their expiry; it never holds more than maxEntries.
+type checkCache struct {
 	mux        sync.Mutex
 	duration   time.Duration
 	maxEntries int
-	expiry     map[hubCheckKey]time.Time
+	expiry     map[checkKey]time.Time
 	nextPrune  time.Time
 }
 
-func newHubCheckCache(duration time.Duration, maxEntries int) *hubCheckCache {
-	return &hubCheckCache{
+func newCheckCache(duration time.Duration, maxEntries int) *checkCache {
+	return &checkCache{
 		duration:   duration,
 		maxEntries: maxEntries,
-		expiry:     map[hubCheckKey]time.Time{},
+		expiry:     map[checkKey]time.Time{},
 	}
 }
 
-func (this *hubCheckCache) has(key hubCheckKey, now time.Time) bool {
+func (this *checkCache) has(key checkKey, now time.Time) bool {
 	if this.duration <= 0 {
 		return false
 	}
@@ -53,7 +53,7 @@ func (this *hubCheckCache) has(key hubCheckKey, now time.Time) bool {
 	return ok && now.Before(expiry)
 }
 
-func (this *hubCheckCache) add(key hubCheckKey, now time.Time) {
+func (this *checkCache) add(key checkKey, now time.Time) {
 	if this.duration <= 0 {
 		return
 	}
