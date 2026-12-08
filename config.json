@@ -51,6 +51,8 @@
     "ValidateAllowMissingField": true,
 
     "FogHandlerTopicPrefix": "fog/",
+    "FogPipelinePermission": "x",
+    "FogPipelineCheckCacheDuration": "10m",
 
     "HealthTopic": "-",
     "GatewayHealthTopic": "gateway_health",

@@ -17,6 +17,7 @@
 package fog
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"log"
@@ -25,6 +26,7 @@ import (
 	"testing"
 	"time"
 
+	permv2 "github.com/SENERGY-Platform/permissions-v2/pkg/client"
 	platform_connector_lib "github.com/SENERGY-Platform/platform-connector-lib"
 	"github.com/SENERGY-Platform/platform-connector-lib/kafka"
 	"github.com/SENERGY-Platform/platform-connector-lib/model"
@@ -57,13 +59,44 @@ func (this mockTokens) GetCachedUserToken(username string, _ model.RemoteInfo) (
 	return token, nil
 }
 
+const ownPipeline = "own-pipeline"
+const foreignPipeline = "foreign-pipeline"
+
+// fakePermissions answers CheckPermissionContext like permissions-v2: a denial is false without error
+type fakePermissions struct {
+	accessible map[string]bool // pipeline id -> accessible for every caller
+	err        error
+	calls      []string
+}
+
+func (this *fakePermissions) CheckPermissionContext(_ context.Context, token string, topicId string, id string, permissions ...permv2.Permission) (bool, error, int) {
+	this.calls = append(this.calls, topicId+"/"+id+"?"+permv2.PermissionList(permissions).Encode())
+	if this.err != nil {
+		return false, this.err, 500
+	}
+	return this.accessible[id], nil, 200
+}
+
+func newTestHandlerWithPermissions(t *testing.T, permissions *fakePermissions) (*Handler, *KafkaMock) {
+	t.Helper()
+	return buildTestHandler(permissions)
+}
+
 func newTestHandler() (*Handler, *KafkaMock) {
+	return buildTestHandler(&fakePermissions{accessible: map[string]bool{ownPipeline: true}})
+}
+
+func buildTestHandler(permissions *fakePermissions) (*Handler, *KafkaMock) {
 	km := &KafkaMock{Published: []KafkaMockMessage{}}
 	tokens := mockTokens{
 		"user":  testToken(`{"sub":"` + userId + `","realm_access":{"roles":["user"]}}`),
 		"admin": testToken(`{"sub":"admin-id","realm_access":{"roles":["user","admin"]}}`),
 	}
-	return NewHandler(MockProducerProvider{km}, tokens, "fog/"), km
+	pipelines, err := NewPipelineAccess(permissions, "x", "10m")
+	if err != nil {
+		panic(err) // fixed, valid test configuration
+	}
+	return NewHandler(MockProducerProvider{km}, tokens, pipelines, "fog/"), km
 }
 
 func TestNilHandlerIsUnhandled(t *testing.T) {
@@ -155,16 +188,16 @@ func TestPublishUpstream(t *testing.T) {
 		expect   Result
 		produced []KafkaMockMessage
 	}{
-		{"operator topic", "fog/analytics/upstream/messages/analytics-foo", `{"operator_id":"bar"}`, Accepted,
-			[]KafkaMockMessage{{Topic: "analytics-foo", Key: "bar", Message: `{"operator_id":"bar"}`}}},
-		{"operator name with dots, dashes and underscores", "fog/analytics/upstream/messages/analytics-a.b_c-1", `{"operator_id":"x"}`, Accepted,
-			[]KafkaMockMessage{{Topic: "analytics-a.b_c-1", Key: "x", Message: `{"operator_id":"x"}`}}},
-		{"platform topic", "fog/analytics/upstream/messages/devices", `{"operator_id":"bar"}`, Rejected, nil},
-		{"permission topic", "fog/analytics/upstream/messages/permissions_devices", `{"operator_id":"bar"}`, Rejected, nil},
-		{"prefix only", "fog/analytics/upstream/messages/analytics-", `{"operator_id":"bar"}`, Rejected, nil},
-		{"more levels", "fog/analytics/upstream/messages/analytics-foo/bar", `{"operator_id":"bar"}`, Rejected, nil},
-		{"wildcard", "fog/analytics/upstream/messages/analytics-+", `{"operator_id":"bar"}`, Rejected, nil},
-		{"too long", "fog/analytics/upstream/messages/analytics-" + strings.Repeat("a", 240), `{"operator_id":"bar"}`, Rejected, nil},
+		{"operator topic", "fog/analytics/upstream/messages/analytics-foo", ownMsg, Accepted,
+			[]KafkaMockMessage{{Topic: "analytics-foo", Key: "bar", Message: ownMsg}}},
+		{"operator name with dots, dashes and underscores", "fog/analytics/upstream/messages/analytics-a.b_c-1", ownMsg, Accepted,
+			[]KafkaMockMessage{{Topic: "analytics-a.b_c-1", Key: "bar", Message: ownMsg}}},
+		{"platform topic", "fog/analytics/upstream/messages/devices", ownMsg, Rejected, nil},
+		{"permission topic", "fog/analytics/upstream/messages/permissions_devices", ownMsg, Rejected, nil},
+		{"prefix only", "fog/analytics/upstream/messages/analytics-", ownMsg, Rejected, nil},
+		{"more levels", "fog/analytics/upstream/messages/analytics-foo/bar", ownMsg, Rejected, nil},
+		{"wildcard", "fog/analytics/upstream/messages/analytics-+", ownMsg, Rejected, nil},
+		{"too long", "fog/analytics/upstream/messages/analytics-" + strings.Repeat("a", 240), ownMsg, Rejected, nil},
 		{"no json", "fog/analytics/upstream/messages/analytics-foo", ``, Error, nil},
 	}
 	for _, tc := range cases {
@@ -182,6 +215,99 @@ func TestPublishUpstream(t *testing.T) {
 					t.Errorf("produced %v, want %v", km.Published, tc.produced)
 				}
 			})
+		}
+	}
+}
+
+const ownMsg = `{"pipeline_id":"own-pipeline","operator_id":"bar","analytics":{"v":1}}`
+
+// A user may feed operator results of an own pipeline only: the kafka topics analytics-<operator name> are shared
+// by all users of an operator, and the consumers tell the pipelines apart by pipeline_id (SNRGY-5214).
+func TestPublishUpstreamPipelineCheck(t *testing.T) {
+	const topic = "fog/analytics/upstream/messages/analytics-foo"
+	foreignMsg := `{"pipeline_id":"foreign-pipeline","operator_id":"bar"}`
+	noPipelineMsg := `{"operator_id":"bar"}`
+	cases := []struct {
+		name     string
+		user     string
+		payload  string
+		permErr  error
+		expect   Result
+		err      error
+		produced bool
+	}{
+		{"own pipeline", "user", ownMsg, nil, Accepted, nil, true},
+		{"foreign pipeline", "user", foreignMsg, nil, Rejected, ErrForeignPipeline, false},
+		{"no pipeline_id", "user", noPipelineMsg, nil, Rejected, ErrMissingPipelineId, false},
+		{"dot pipeline_id", "user", `{"pipeline_id":"..","operator_id":"bar"}`, nil, Rejected, ErrForeignPipeline, false},
+		{"permissions-v2 unavailable", "user", ownMsg, errors.New("connection refused"), Error, nil, false},
+		{"admin with foreign pipeline", "admin", foreignMsg, nil, Accepted, nil, true},
+		{"admin without pipeline_id", "admin", noPipelineMsg, nil, Accepted, nil, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			perms := &fakePermissions{accessible: map[string]bool{ownPipeline: true}, err: tc.permErr}
+			h, km := newTestHandlerWithPermissions(t, perms)
+			result, err := h.Publish("client", tc.user, topic, []byte(tc.payload), 2, 0)
+			if result != tc.expect {
+				t.Errorf("got %v (err=%v), want %v", result, err, tc.expect)
+			}
+			if tc.err != nil && !errors.Is(err, tc.err) {
+				t.Errorf("got err %v, want %v", err, tc.err)
+			}
+			if produced := len(km.Published) == 1; produced != tc.produced {
+				t.Errorf("produced %v, want produced=%v", km.Published, tc.produced)
+			}
+		})
+	}
+}
+
+func TestPipelineCheckUsesTopicAndConfiguredPermission(t *testing.T) {
+	perms := &fakePermissions{accessible: map[string]bool{ownPipeline: true}}
+	pipelines, err := NewPipelineAccess(perms, "rx", "10m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pipelines.IsAccessible("user", ownPipeline, testToken(`{"sub":"u"}`))
+	if len(perms.calls) != 1 || perms.calls[0] != "analytics-pipelines/own-pipeline?rx" {
+		t.Errorf("got calls %v", perms.calls)
+	}
+}
+
+// Only an allowed access is cached, so that a new or newly shared pipeline works without waiting.
+func TestPipelineCheckCachesOnlyAllowedAccess(t *testing.T) {
+	perms := &fakePermissions{accessible: map[string]bool{ownPipeline: true}}
+	h, km := newTestHandlerWithPermissions(t, perms)
+	const topic = "fog/analytics/upstream/messages/analytics-foo"
+	for i := 0; i < 3; i++ {
+		h.Publish("client", "user", topic, []byte(ownMsg), 2, 0)
+	}
+	if len(perms.calls) != 1 {
+		t.Errorf("an allowed access is cached, got %v checks", len(perms.calls))
+	}
+	foreignMsg := []byte(`{"pipeline_id":"foreign-pipeline","operator_id":"bar"}`)
+	h.Publish("client", "user", topic, foreignMsg, 2, 0)
+	perms.accessible[foreignPipeline] = true // e.g. created or shared meanwhile
+	if result, err := h.Publish("client", "user", topic, foreignMsg, 2, 0); result != Accepted {
+		t.Errorf("a denial must not be cached, got %v (err=%v)", result, err)
+	}
+	if len(perms.calls) != 3 {
+		t.Errorf("expected a check per denied publish, got %v checks", len(perms.calls))
+	}
+	if len(km.Published) != 4 {
+		t.Errorf("expected 4 produced messages, got %v", len(km.Published))
+	}
+}
+
+func TestNewPipelineAccessValidatesConfig(t *testing.T) {
+	perms := &fakePermissions{}
+	for _, tc := range []struct{ permission, duration string }{
+		{"q", "10m"},
+		{"", "10m"},
+		{"x", "ten minutes"},
+	} {
+		if _, err := NewPipelineAccess(perms, tc.permission, tc.duration); err == nil {
+			t.Errorf("permission %q, duration %q: expected an error", tc.permission, tc.duration)
 		}
 	}
 }

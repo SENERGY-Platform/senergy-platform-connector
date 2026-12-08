@@ -42,21 +42,28 @@ type TokenProvider interface {
 	GetCachedUserToken(username string, remoteInfo model.RemoteInfo) (token security.JwtToken, err error)
 }
 
-func NewHandler(producerProvider ProducerProvider, tokens TokenProvider, fogTopicPrefix string) *Handler {
+// PipelineAccess answers whether the user of a token holds the configured right on an analytics pipeline.
+type PipelineAccess interface {
+	IsAccessible(user string, pipelineId string, token security.JwtToken) (bool, error)
+}
+
+func NewHandler(producerProvider ProducerProvider, tokens TokenProvider, pipelines PipelineAccess, fogTopicPrefix string) *Handler {
 	return &Handler{
 		producerProvider: producerProvider,
 		tokens:           tokens,
+		pipelines:        pipelines,
 		fogTopicPrefix:   fogTopicPrefix,
 	}
 }
 
 // Handler authorizes the fog topics (SNRGY-5208). Admins, such as the analytics-flow-engine, may use every fog
-// topic. A user may use fog/analytics/<own user id>/..., and may publish operator results to
-// fog/analytics/upstream/messages/analytics-<operator name>, which the handler forwards to the kafka topic
-// analytics-<operator name>. Every other fog topic is refused.
+// topic. A user may use fog/analytics/<own user id>/..., and may publish operator results of an own pipeline
+// (SNRGY-5214) to fog/analytics/upstream/messages/analytics-<operator name>, which the handler forwards to the
+// kafka topic analytics-<operator name>. Every other fog topic is refused.
 type Handler struct {
 	producerProvider ProducerProvider
 	tokens           TokenProvider
+	pipelines        PipelineAccess
 	fogTopicPrefix   string
 }
 
@@ -71,6 +78,8 @@ const (
 
 var ErrForeignFogTopic = errors.New("fog topic is not accessible by the user")
 var ErrInvalidUpstreamTarget = errors.New("upstream target is no analytics operator topic")
+var ErrMissingPipelineId = errors.New("upstream message without pipeline_id")
+var ErrForeignPipeline = errors.New("pipeline of the upstream message is not accessible by the user")
 
 // upstreamTarget is the kafka topic of an operator result: analytics-<operator name> in the legal characters of
 // kafka topic names, at most 249 of them
@@ -85,7 +94,7 @@ func (this *Handler) Subscribe(clientId string, user string, topic string) (resu
 	if !strings.HasPrefix(topic, this.fogTopicPrefix) {
 		return Unhandled, nil
 	}
-	userId, admin, err := this.identify(user)
+	_, userId, admin, err := this.identify(user)
 	if err != nil {
 		return Error, err
 	}
@@ -103,9 +112,9 @@ func (this *Handler) Publish(clientId string, user string, topic string, payload
 		return Unhandled, nil
 	}
 	if target, ok := strings.CutPrefix(topic, analyticsFogUpstreamLib.CloudUpstreamTopic+"/"); ok {
-		return this.forwardUpstream(target, payload, qos)
+		return this.forwardUpstream(user, target, payload, qos)
 	}
-	userId, admin, err := this.identify(user)
+	_, userId, admin, err := this.identify(user)
 	if err != nil {
 		return Error, err
 	}
@@ -116,15 +125,35 @@ func (this *Handler) Publish(clientId string, user string, topic string, payload
 }
 
 // forwardUpstream produces an operator result to its kafka topic. The target is checked for every publisher,
-// because the handler produces with the rights of the connector.
-func (this *Handler) forwardUpstream(target string, payload []byte, qos int) (Result, error) {
+// because the handler produces with the rights of the connector. The pipeline of the result is checked for every
+// user but admins: the kafka topics analytics-<operator name> are shared by all users of an operator, and their
+// consumers tell the pipelines apart by pipeline_id alone.
+func (this *Handler) forwardUpstream(user string, target string, payload []byte, qos int) (Result, error) {
 	if !upstreamTarget.MatchString(target) {
 		return Rejected, fmt.Errorf("%w: %q", ErrInvalidUpstreamTarget, target)
 	}
-	key, err := this.getKey(payload)
+	msg := upstreamMessage{}
+	err := json.Unmarshal(payload, &msg)
 	if err != nil {
 		return Error, fmt.Errorf("unsupported message format: %w", err)
 	}
+	token, _, admin, err := this.identify(user)
+	if err != nil {
+		return Error, err
+	}
+	if !admin {
+		if msg.PipelineId == "" {
+			return Rejected, ErrMissingPipelineId
+		}
+		accessible, err := this.pipelines.IsAccessible(user, msg.PipelineId, token)
+		if err != nil {
+			return Error, err
+		}
+		if !accessible {
+			return Rejected, fmt.Errorf("%w: %q", ErrForeignPipeline, msg.PipelineId)
+		}
+	}
+	key := msg.OperatorId
 	producer, err := this.producerProvider.GetProducer(platform_connector_lib.Qos(qos))
 	if err != nil {
 		return Error, err
@@ -143,24 +172,20 @@ func isUserTopic(topic string, userId string) bool {
 	return userId != "" && strings.HasPrefix(topic, cloud.CloudAnalyticsMQTTTopicPrefix+userId+"/")
 }
 
-func (this *Handler) identify(user string) (userId string, admin bool, err error) {
-	token, err := this.tokens.GetCachedUserToken(user, model.RemoteInfo{})
+func (this *Handler) identify(user string) (token security.JwtToken, userId string, admin bool, err error) {
+	token, err = this.tokens.GetCachedUserToken(user, model.RemoteInfo{})
 	if err != nil {
-		return "", false, err
+		return "", "", false, err
 	}
 	payload, err := token.GetPayload()
 	if err != nil {
-		return "", false, err
+		return "", "", false, err
 	}
-	return payload.UserId, slices.Contains(payload.RealmAccess.Roles, "admin"), nil
+	return token, payload.UserId, slices.Contains(payload.RealmAccess.Roles, "admin"), nil
 }
 
-type KeyWrapper struct {
-	Key string `json:"operator_id"`
-}
-
-func (this *Handler) getKey(payload []byte) (string, error) {
-	wrapper := KeyWrapper{}
-	err := json.Unmarshal(payload, &wrapper)
-	return wrapper.Key, err
+// upstreamMessage holds the fields of an operator result the handler uses; operator_id is the kafka key
+type upstreamMessage struct {
+	PipelineId string `json:"pipeline_id"`
+	OperatorId string `json:"operator_id"`
 }

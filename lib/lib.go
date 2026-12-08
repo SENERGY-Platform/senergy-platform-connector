@@ -211,7 +211,12 @@ func Start(ctx context.Context, config configuration.Config, waitingRoom event.W
 		errormessage.New(config, connector, correlationservice, m),
 	}
 	if config.FogHandlerTopicPrefix != "" && config.FogHandlerTopicPrefix != "-" {
-		handlers = append(handlers, fog.NewHandler(connector, connector.Security(), config.FogHandlerTopicPrefix))
+		fogHandler, err := fog.NewFromConfig(config, connector)
+		if err != nil {
+			config.GetLogger().Error("unable to init fog handler", "error", err)
+			return err
+		}
+		handlers = append(handlers, fogHandler)
 	}
 	if health.Enabled(config.HealthTopic) {
 		healthHandler, err := health.NewFromConfig(config, connector, connector.Security(), connector.Iot())

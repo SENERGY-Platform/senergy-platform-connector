@@ -93,6 +93,12 @@ type ConfigStruct struct {
 	ValidateAllowMissingField bool
 
 	FogHandlerTopicPrefix string
+	// FogPipelinePermission is the permissions-v2 right on the pipeline a user needs to publish its operator
+	// results upstream, one or more of r, w, x, a
+	FogPipelinePermission string
+	// FogPipelineCheckCacheDuration is how long a positive pipeline check of the fog handler is reused; "0s"
+	// disables the cache
+	FogPipelineCheckCacheDuration string
 
 	HealthTopic                 string // "" or "-" disables the health handler
 	GatewayHealthTopic          string
