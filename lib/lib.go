@@ -108,9 +108,10 @@ func Start(ctx context.Context, config configuration.Config, waitingRoom event.W
 
 		Debug: config.Debug,
 
-		Validate:                  config.Validate,
-		ValidateAllowMissingField: config.ValidateAllowMissingField,
-		ValidateAllowUnknownField: config.ValidateAllowUnknownField,
+		Validate:                       config.Validate,
+		ValidateAllowMissingField:      config.ValidateAllowMissingField,
+		ValidateAllowUnknownField:      config.ValidateAllowUnknownField,
+		ValidateAllowStructureWildcard: config.ValidateAllowStructureWildcard,
 
 		PublishToPostgres: config.PublishToPostgres,
 		PostgresHost:      config.PostgresHost,

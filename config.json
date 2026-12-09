@@ -49,6 +49,7 @@
     "Validate": true,
     "ValidateAllowUnknownField": true,
     "ValidateAllowMissingField": true,
+    "ValidateAllowStructureWildcard": false,
 
     "FogHandlerTopicPrefix": "fog/",
     "FogPipelinePermission": "x",

@@ -288,7 +288,8 @@ func (this *Handler) handleErr(err error, size float64, user string, info platfo
 		(marshalling.IsMarshallingErr(err) ||
 			errors.Is(err, msgvalidation.ErrUnexpectedField) ||
 			errors.Is(err, msgvalidation.ErrMissingField) ||
-			errors.Is(err, msgvalidation.ErrUnexpectedType)) {
+			errors.Is(err, msgvalidation.ErrUnexpectedType) ||
+			errors.Is(err, msgvalidation.ErrStructureWildcard)) {
 		statistics.DeviceMsgHandled(size, user, info.DeviceId, info.DeviceTypeId, info.ServiceIds)
 		return handler.Accepted, nil
 	} else {
