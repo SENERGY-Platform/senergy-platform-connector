@@ -130,7 +130,7 @@ func NewWithBrokerOptions(ctx context.Context, wg *sync.WaitGroup, startConfig c
 	deviceRepoUrl := "http://" + hostIp + ":" + deviceRepoUrlStruct[len(deviceRepoUrlStruct)-1]
 	log.Println("DEBUG: semantic url transformation:", config.DeviceRepoUrl, "-->", deviceRepoUrl)
 
-	err = lib.Start(ctx, config, event.NewTestWaitingRoom())
+	_, err = lib.Start(ctx, config, event.NewTestWaitingRoom())
 	if err != nil {
 		log.Println("ERROR:", err)
 		debug.PrintStack()

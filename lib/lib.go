@@ -44,11 +44,26 @@ import (
 	"github.com/segmentio/kafka-go/compress"
 )
 
-func Start(ctx context.Context, config configuration.Config, waitingRoom event.WaitingRoomIf) (err error) {
+// webhookDrainTimeout bounds how long a shutdown waits for webhooks in flight; it matches the server's WriteTimeout.
+const webhookDrainTimeout = 10 * time.Second
+
+// Start runs the connector until ctx is done. The returned channel closes once the webhook server has drained
+// and producer, consumer and MQTT connection have been told to stop.
+func Start(ctx context.Context, config configuration.Config, waitingRoom event.WaitingRoomIf) (stopped <-chan struct{}, err error) {
+	// Kafka and MQTT outlive the shutdown signal until the webhook server has drained,
+	// otherwise a publish the broker hands over during shutdown fails with "producer closed".
+	shutdownSignal := ctx
+	ctx, stopConnections := context.WithCancel(context.WithoutCancel(shutdownSignal))
+	defer func() {
+		if err != nil {
+			stopConnections()
+		}
+	}()
+
 	slog.SetDefault(config.GetLogger())
 	asyncFlushFrequency, err := time.ParseDuration(config.AsyncFlushFrequency)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	correlationTimeout := 200 * time.Millisecond
@@ -154,7 +169,7 @@ func Start(ctx context.Context, config configuration.Config, waitingRoom event.W
 	})
 	if err != nil {
 		config.GetLogger().Error("unable to lib init", "error", err)
-		return err
+		return nil, err
 	}
 
 	if config.Debug {
@@ -164,13 +179,13 @@ func Start(ctx context.Context, config configuration.Config, waitingRoom event.W
 	err = connector.InitProducer(ctx, []platform_connector_lib.Qos{platform_connector_lib.Async, platform_connector_lib.Sync, platform_connector_lib.SyncIdempotent})
 	if err != nil {
 		config.GetLogger().Error("unable to init producer", "error", err)
-		return err
+		return nil, err
 	}
 
 	logProducer, err := connector.GetProducer(platform_connector_lib.Qos(config.ConnectionLogQos))
 	if err != nil {
 		log.Println("ERROR: logger ", err)
-		return err
+		return nil, err
 	}
 
 	var logger connectionlog.Logger
@@ -187,19 +202,19 @@ func Start(ctx context.Context, config configuration.Config, waitingRoom event.W
 	}
 	if err != nil {
 		config.GetLogger().Error("unable to init connection logger", "error", err)
-		return err
+		return nil, err
 	}
 
 	m, err := metrics.NewMetrics()
 	if err != nil {
 		config.GetLogger().Error("unable to init metrics", "error", err)
-		return err
+		return nil, err
 	}
 
 	processHandler, err := process.NewFromConfig(config, connector)
 	if err != nil {
 		config.GetLogger().Error("unable to init process handler", "error", err)
-		return err
+		return nil, err
 	}
 
 	handlers := []handler.Handler{
@@ -215,7 +230,7 @@ func Start(ctx context.Context, config configuration.Config, waitingRoom event.W
 		fogHandler, err := fog.NewFromConfig(config, connector)
 		if err != nil {
 			config.GetLogger().Error("unable to init fog handler", "error", err)
-			return err
+			return nil, err
 		}
 		handlers = append(handlers, fogHandler)
 	}
@@ -223,7 +238,7 @@ func Start(ctx context.Context, config configuration.Config, waitingRoom event.W
 		healthHandler, err := health.NewFromConfig(config, connector, connector.Security(), connector.Iot())
 		if err != nil {
 			config.GetLogger().Error("unable to init health handler", "error", err)
-			return err
+			return nil, err
 		}
 		handlers = append(handlers, healthHandler)
 	}
@@ -233,7 +248,7 @@ func Start(ctx context.Context, config configuration.Config, waitingRoom event.W
 		connectionLimit = connectionlimit.New(config.ConnectionLimitCount, int32(config.ConnectionLimitDurationInSeconds), memcaacheUrls...)
 	}
 
-	InitWebhooks(config, connector, logger, handlers, connectionLimit)
+	webhookServer := InitWebhooks(config, connector, logger, handlers, connectionLimit)
 	StartTokenSessionSweeper(ctx, config)
 
 	if config.StartupDelay != 0 {
@@ -250,7 +265,7 @@ func Start(ctx context.Context, config configuration.Config, waitingRoom event.W
 	}
 	if err != nil {
 		config.GetLogger().Error("unable to start mqtt connection", "error", err)
-		return err
+		return nil, err
 	}
 
 	if config.CommandWorkerCount > 1 {
@@ -262,9 +277,26 @@ func Start(ctx context.Context, config configuration.Config, waitingRoom event.W
 	err = connector.StartConsumer(ctx)
 	if err != nil {
 		config.GetLogger().Error("unable to start consumer", "error", err)
-		return err
+		return nil, err
 	}
-	return nil
+
+	return drainThenStop(shutdownSignal, webhookServer, webhookDrainTimeout, stopConnections, config.GetLogger()), nil
+}
+
+// drainThenStop waits for shutdownSignal, lets the server finish its requests in flight and only then calls stop.
+func drainThenStop(shutdownSignal context.Context, server *http.Server, timeout time.Duration, stop func(), logger *slog.Logger) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		<-shutdownSignal.Done()
+		drainCtx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+		if err := server.Shutdown(drainCtx); err != nil {
+			logger.Error("webhook server did not drain in time", "error", err)
+		}
+		stop()
+	}()
+	return done
 }
 
 func getKafkaCompression(compression string) compress.Compression {

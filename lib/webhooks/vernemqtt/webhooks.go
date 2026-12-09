@@ -19,6 +19,7 @@ package vernemqtt
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -214,7 +215,7 @@ func InitWebhooks(config configuration.Config, connector *platform_connector_lib
 	})
 	go func() {
 		config.GetLogger().Info("start server", "addr", server.Addr)
-		if err := server.ListenAndServe(); err != nil {
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			config.GetLogger().Error("unable to start server", "error", err)
 			log.Fatal(err)
 		}

@@ -70,7 +70,7 @@ func main() {
 		log.SetOutput(f)
 	}
 
-	err = lib.Start(ctx, config, event.NewWaitingRoom(config.WaitingRoomUrl))
+	stopped, err := lib.Start(ctx, config, event.NewWaitingRoom(config.WaitingRoomUrl))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -87,6 +87,7 @@ func main() {
 	sig := <-shutdown
 	config.GetLogger().Info("received shutdown signal", "signal", sig)
 	cancel()
+	<-stopped
 	log.Println("shutdown in 1s")
 	time.Sleep(1 * time.Second)
 }
