@@ -75,3 +75,15 @@ func TestHandleEnvironmentVarsDoesNotLogVmqAdminApiUrl(t *testing.T) {
 		t.Fatalf("the log shows the API key: %q", out)
 	}
 }
+
+func TestHandleEnvironmentVarsSetsAuthAssertionKeys(t *testing.T) {
+	const keys = "assertion-keys-placeholder"
+	t.Setenv("AUTH_ASSERTION_KEYS", keys)
+
+	config := &ConfigStruct{}
+	HandleEnvironmentVars(config)
+
+	if config.AuthAssertionKeys != keys {
+		t.Fatalf("AuthAssertionKeys not applied from AUTH_ASSERTION_KEYS: %q", config.AuthAssertionKeys)
+	}
+}

@@ -48,6 +48,7 @@ type ConfigStruct struct {
 
 	AuthClientId             string `config:"secret"` //keycloak-client
 	AuthClientSecret         string `config:"secret"` //keycloak-secret
+	AuthAssertionKeys        string `config:"secret"` //PEM of EC P-256 keys, empty: legacy token exchange
 	AuthExpirationTimeBuffer float64
 	AuthEndpoint             string
 

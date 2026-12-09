@@ -85,6 +85,7 @@ func removeSecretsFromString(config platform_connector_lib.Config, input string)
 		config.PermissionsV2Url:         "permissions-v2",
 		config.KafkaUrl:                 "kafka",
 		config.AuthClientSecret:         "***",
+		config.AuthAssertionKeys:        "***",
 		config.AuthEndpoint:             "auth",
 		config.DeveloperNotificationUrl: "dev-notify",
 		config.JwtPrivateKey:            "***",

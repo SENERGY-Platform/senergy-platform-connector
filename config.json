@@ -25,6 +25,7 @@
     "AuthEndpoint":     "http://keycloak:8080",
     "AuthClientId":     "",
     "AuthClientSecret": "",
+    "AuthAssertionKeys": "",
     "AuthExpirationTimeBuffer": 1,
 
     "CheckHub": false,

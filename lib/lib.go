@@ -92,6 +92,7 @@ func Start(ctx context.Context, config configuration.Config, waitingRoom event.W
 		JwtPrivateKey:            config.JwtPrivateKey,
 		JwtIssuer:                config.JwtIssuer,
 		AuthClientSecret:         config.AuthClientSecret,
+		AuthAssertionKeys:        config.AuthAssertionKeys,
 		AuthClientId:             config.AuthClientId,
 		AuthEndpoint:             config.AuthEndpoint,
 		DeviceManagerUrl:         config.DeviceManagerUrl,
