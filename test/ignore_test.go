@@ -80,7 +80,7 @@ func testIgnore(t *testing.T, mqttVersion client.MqttVersion) {
 		return
 	}
 
-	c, err := client.New(brokerUrlForClients, config.DeviceManagerUrl, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname", []client.DeviceRepresentation{}, config.MqttAuthMethod, mqttVersion, client.OwnerInTopicDefault, nil)
+	c, err := client.New(brokerUrlForClients, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname", []client.DeviceRepresentation{}, config.MqttAuthMethod, mqttVersion, client.OwnerInTopicDefault, nil)
 	if err != nil {
 		t.Error(err)
 		return
@@ -90,7 +90,7 @@ func testIgnore(t *testing.T, mqttVersion client.MqttVersion) {
 
 	clientId = c.HubId
 
-	adminClient, err := client.New(brokerUrlForClients, config.DeviceManagerUrl, config.DeviceRepoUrl, config.AuthEndpoint, config.AuthClientId, config.AuthClientSecret, "", "testname", []client.DeviceRepresentation{}, config.MqttAuthMethod, mqttVersion, client.OwnerInTopicDefault, nil)
+	adminClient, err := client.New(brokerUrlForClients, config.DeviceRepoUrl, config.AuthEndpoint, config.AuthClientId, config.AuthClientSecret, "", "testname", []client.DeviceRepresentation{}, config.MqttAuthMethod, mqttVersion, client.OwnerInTopicDefault, nil)
 	if err != nil {
 		t.Error(err)
 		return
@@ -156,7 +156,7 @@ func testIgnore(t *testing.T, mqttVersion client.MqttVersion) {
 		"/notifications": {
 			"{\"userId\":\"sepl\",\"title\":\"Client-Error\",\"message\":\"Error: ignore message to foo/bar: no matching topic handler found\\n\\nClient: client-id-placeholder\",\"topic\":\"mgw\"}\n",
 			"{\"userId\":\"sepl\",\"title\":\"Client-Error\",\"message\":\"Error: ignore message to " + eventprefix + "not/msgformat: json: cannot unmarshal string into Go value of type map[string]string\\n\\nClient: client-id-placeholder\",\"topic\":\"mgw\"}\n",
-			"{\"userId\":\"sepl\",\"title\":\"Client-Error\",\"message\":\"Error: ignore message to " + eventprefix + "not/foryou: not found: device-manager/local-devices/not 404\\n\\nClient: client-id-placeholder\",\"topic\":\"mgw\"}\n",
+			"{\"userId\":\"sepl\",\"title\":\"Client-Error\",\"message\":\"Error: ignore message to " + eventprefix + "not/foryou: not found: device-repository/local-devices/not 404\\n\\nClient: client-id-placeholder\",\"topic\":\"mgw\"}\n",
 		},
 	}
 
@@ -166,7 +166,7 @@ func testIgnore(t *testing.T, mqttVersion client.MqttVersion) {
 	}
 
 	expectedIgnores := map[string][]string{
-		"ignored/" + eventprefix + "not/foryou":    {"not found: device-manager/local-devices/not 404"},
+		"ignored/" + eventprefix + "not/foryou":    {"not found: device-repository/local-devices/not 404"},
 		"ignored/" + eventprefix + "not/msgformat": {"json: cannot unmarshal string into Go value of type map[string]string"},
 		"ignored/foo/bar":                          {"no matching topic handler found"},
 	}

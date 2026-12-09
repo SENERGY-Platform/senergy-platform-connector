@@ -3,7 +3,6 @@
     "HttpCommandConsumerPort": "8081",
     "Protocol": "connector",
 
-    "DeviceManagerUrl":"http://iot:8080",
     "DeviceRepoUrl": "http://device-repo:8080",
     "PermissionsV2Url": "http://permv2.permissions:8080",
 

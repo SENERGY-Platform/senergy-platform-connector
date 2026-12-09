@@ -114,13 +114,13 @@ func testClient(authenticationMethod string, mqttVersion client.MqttVersion, t *
 		t.Error(err)
 		return
 	}
-	deviceTypeId, _, getServiceTopic, _, setServiceTopic, err := createDeviceType(config, config.DeviceManagerUrl, characteristicId, nil)
+	deviceTypeId, _, getServiceTopic, _, setServiceTopic, err := createDeviceType(config, config.DeviceRepoUrl, characteristicId, nil)
 	if err != nil {
 		t.Error(err)
 		return
 	}
 
-	deviceTypeIdNimbus, _, _, _, _, err := createDeviceType(config, config.DeviceManagerUrl, characteristicId, nil)
+	deviceTypeIdNimbus, _, _, _, _, err := createDeviceType(config, config.DeviceRepoUrl, characteristicId, nil)
 	if err != nil {
 		t.Error(err)
 		return
@@ -134,13 +134,13 @@ func testClient(authenticationMethod string, mqttVersion client.MqttVersion, t *
 		t.Error(err)
 		return
 	}
-	_, _, _, _, _, err = createDeviceType(config, config.DeviceManagerUrl, characteristicId, &wmbusTypeId)
+	_, _, _, _, _, err = createDeviceType(config, config.DeviceRepoUrl, characteristicId, &wmbusTypeId)
 	if err != nil {
 		t.Error(err)
 		return
 	}
 
-	c, err := client.New(brokerUrlForClients, config.DeviceManagerUrl, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname", []client.DeviceRepresentation{
+	c, err := client.New(brokerUrlForClients, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname", []client.DeviceRepresentation{
 		{
 			Name:    "test1",
 			Uri:     "test1",
@@ -163,7 +163,7 @@ func testClient(authenticationMethod string, mqttVersion client.MqttVersion, t *
 	}
 
 	//will later be used for faulty event
-	cerr, err := client.New(brokerUrlForClients, config.DeviceManagerUrl, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname", []client.DeviceRepresentation{}, authenticationMethod, mqttVersion, client.OwnerInTopicDefault, func() time.Time { return expectedTime })
+	cerr, err := client.New(brokerUrlForClients, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname", []client.DeviceRepresentation{}, authenticationMethod, mqttVersion, client.OwnerInTopicDefault, func() time.Time { return expectedTime })
 	if err != nil {
 		t.Error(err)
 		return

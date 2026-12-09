@@ -34,12 +34,11 @@ var Secret = "d61daec4-40d6-4d3e-98c9-f3b515696fc6"
 
 const OwnerInTopicDefault = true
 
-func New(mqttUrl string, deviceManagerUrl string, deviceRepoUrl string, authUrl string, userName string, password string, hubId string, hubName string, devices []DeviceRepresentation, authenticationMethod string, mqttVersion MqttVersion, ownerInTopic bool, timeProvider func() time.Time) (client *Client, err error) {
+func New(mqttUrl string, deviceRepoUrl string, authUrl string, userName string, password string, hubId string, hubName string, devices []DeviceRepresentation, authenticationMethod string, mqttVersion MqttVersion, ownerInTopic bool, timeProvider func() time.Time) (client *Client, err error) {
 	client = &Client{
 		ownerInTopic:         ownerInTopic,
 		authUrl:              authUrl,
 		mqttUrl:              mqttUrl,
-		deviceManagerUrl:     deviceManagerUrl,
 		deviceRepoUrl:        deviceRepoUrl,
 		HubId:                hubId,
 		hubName:              hubName,
@@ -79,22 +78,21 @@ func New(mqttUrl string, deviceManagerUrl string, deviceRepoUrl string, authUrl 
 	return
 }
 
-func NewWithoutProvisioning(mqttUrl string, deviceManagerUrl string, deviceRepoUrl string, authUrl string, userName string, password string, hubId string, hubName string, devices []DeviceRepresentation, mqttVersion MqttVersion, ownerInTopic bool) (client *Client, err error) {
+func NewWithoutProvisioning(mqttUrl string, deviceRepoUrl string, authUrl string, userName string, password string, hubId string, hubName string, devices []DeviceRepresentation, mqttVersion MqttVersion, ownerInTopic bool) (client *Client, err error) {
 	client = &Client{
-		ownerInTopic:     ownerInTopic,
-		authUrl:          authUrl,
-		mqttUrl:          mqttUrl,
-		deviceManagerUrl: deviceManagerUrl,
-		deviceRepoUrl:    deviceRepoUrl,
-		HubId:            hubId,
-		hubName:          hubName,
-		username:         userName,
-		password:         password,
-		clientId:         Id,
-		clientSecret:     Secret,
-		devices:          devices,
-		subscriptions:    map[string]Subscription{},
-		mqttVersion:      mqttVersion,
+		ownerInTopic:  ownerInTopic,
+		authUrl:       authUrl,
+		mqttUrl:       mqttUrl,
+		deviceRepoUrl: deviceRepoUrl,
+		HubId:         hubId,
+		hubName:       hubName,
+		username:      userName,
+		password:      password,
+		clientId:      Id,
+		clientSecret:  Secret,
+		devices:       devices,
+		subscriptions: map[string]Subscription{},
+		mqttVersion:   mqttVersion,
 	}
 	err = client.startMqtt()
 	return
@@ -103,12 +101,11 @@ func NewWithoutProvisioning(mqttUrl string, deviceManagerUrl string, deviceRepoU
 type Client struct {
 	ownerInTopic bool
 
-	mqttVersion      MqttVersion
-	mqttUrl          string
-	deviceRepoUrl    string
-	deviceManagerUrl string
-	authUrl          string
-	HubId            string
+	mqttVersion   MqttVersion
+	mqttUrl       string
+	deviceRepoUrl string
+	authUrl       string
+	HubId         string
 
 	userid   string
 	username string

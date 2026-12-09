@@ -95,7 +95,6 @@ func Start(ctx context.Context, config configuration.Config, waitingRoom event.W
 		AuthAssertionKeys:        config.AuthAssertionKeys,
 		AuthClientId:             config.AuthClientId,
 		AuthEndpoint:             config.AuthEndpoint,
-		DeviceManagerUrl:         config.DeviceManagerUrl,
 		DeviceRepoUrl:            config.DeviceRepoUrl,
 		KafkaResponseTopic:       config.KafkaResponseTopic,
 

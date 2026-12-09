@@ -81,20 +81,20 @@ func TestTokenLogin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deviceTypeId, _, _, _, _, err := createDeviceType(config, config.DeviceManagerUrl, characteristicId, nil)
+	deviceTypeId, _, _, _, _, err := createDeviceType(config, config.DeviceRepoUrl, characteristicId, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	// the certificate of the test client is issued for "sepl"
-	hub, err := client.New(brokerUrlForClients, config.DeviceManagerUrl, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname-sepl", []client.DeviceRepresentation{{Name: "test1", Uri: "test1", IotType: deviceTypeId}}, authenticationMethod, mqttVersion, client.OwnerInTopicDefault, nil)
+	hub, err := client.New(brokerUrlForClients, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname-sepl", []client.DeviceRepresentation{{Name: "test1", Uri: "test1", IotType: deviceTypeId}}, authenticationMethod, mqttVersion, client.OwnerInTopicDefault, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer hub.Stop()
 
 	certReceived := newStringsByKey()
-	certSub, err := client.New(brokerUrlForClients, config.DeviceManagerUrl, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname-sepl-sub", nil, authenticationMethod, mqttVersion, client.OwnerInTopicDefault, nil)
+	certSub, err := client.New(brokerUrlForClients, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname-sepl-sub", nil, authenticationMethod, mqttVersion, client.OwnerInTopicDefault, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

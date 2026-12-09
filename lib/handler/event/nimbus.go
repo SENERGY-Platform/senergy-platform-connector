@@ -326,7 +326,7 @@ func (this *Handler) recordWmbusReceiver(token security.JwtToken, device models.
 // setSameOriginAttributes replaces the attributes of the given origins on the device and keeps all others.
 // An empty origin addresses the attributes without origin.
 func (this *Handler) setSameOriginAttributes(token security.JwtToken, deviceId string, origins []string, attributes []models.Attribute) error {
-	endpoint := this.config.DeviceManagerUrl + "/devices/" + url.PathEscape(deviceId) + "/attributes?update-only-same-origin-attributes=" + url.QueryEscape(strings.Join(origins, ","))
+	endpoint := this.config.DeviceRepoUrl + "/devices/" + url.PathEscape(deviceId) + "/attributes?update-only-same-origin-attributes=" + url.QueryEscape(strings.Join(origins, ","))
 	return token.PutJSON(endpoint, attributes, nil)
 }
 
@@ -365,11 +365,11 @@ func (this *Handler) updateDeviceDecryptionStatus(token security.JwtToken, devic
 }
 
 // replaceLegacyKeyOk removes wmbus/key-ok of other origins and sets keyOk. The request has to carry all other attributes
-// of those origins, for the empty origin among them wmbus/key, so they are read from the device-manager instead of the
-// device cache. That leaves the delay of the device-manager in reading its own updates as window for overwriting a change.
+// of those origins, for the empty origin among them wmbus/key, so they are read from the device-repository instead of the
+// device cache. That leaves the delay of the device-repository in reading its own updates as window for overwriting a change.
 func (this *Handler) replaceLegacyKeyOk(token security.JwtToken, deviceId string, keyOk models.Attribute) error {
 	device := models.Device{}
-	err := token.GetJSON(this.config.DeviceManagerUrl+"/devices/"+url.PathEscape(deviceId), &device)
+	err := token.GetJSON(this.config.DeviceRepoUrl+"/devices/"+url.PathEscape(deviceId), &device)
 	if err != nil {
 		return err
 	}

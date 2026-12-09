@@ -55,19 +55,19 @@ func TestDisconnectCommand(t *testing.T) {
 		return
 	}
 
-	c, err := client.New(brokerUrlForClients, config.DeviceManagerUrl, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname", []client.DeviceRepresentation{}, "password", client.MQTT4, client.OwnerInTopicDefault, nil)
+	c, err := client.New(brokerUrlForClients, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname", []client.DeviceRepresentation{}, "password", client.MQTT4, client.OwnerInTopicDefault, nil)
 	if err != nil {
 		t.Error(err)
 		return
 	}
 
-	c2, err := client.New(brokerUrlForClients, config.DeviceManagerUrl, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname", []client.DeviceRepresentation{}, "password", client.MQTT4, client.OwnerInTopicDefault, nil)
+	c2, err := client.New(brokerUrlForClients, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname", []client.DeviceRepresentation{}, "password", client.MQTT4, client.OwnerInTopicDefault, nil)
 	if err != nil {
 		t.Error(err)
 		return
 	}
 
-	c3, err := client.New(brokerUrlForClients, config.DeviceManagerUrl, config.DeviceRepoUrl, config.AuthEndpoint, "admin", "admin", "", "testname", []client.DeviceRepresentation{}, "password", client.MQTT4, client.OwnerInTopicDefault, nil)
+	c3, err := client.New(brokerUrlForClients, config.DeviceRepoUrl, config.AuthEndpoint, "admin", "admin", "", "testname", []client.DeviceRepresentation{}, "password", client.MQTT4, client.OwnerInTopicDefault, nil)
 	if err != nil {
 		t.Error(err)
 		return

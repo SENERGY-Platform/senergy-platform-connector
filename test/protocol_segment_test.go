@@ -72,7 +72,7 @@ func TestMultipleProtocolSegments(t *testing.T) {
 		t.Error(err)
 		return
 	}
-	deviceTypeId, _, serviceTopic, err := createMultiProtocolSegmentDeviceType(config, config.DeviceManagerUrl, characteristicId)
+	deviceTypeId, _, serviceTopic, err := createMultiProtocolSegmentDeviceType(config, config.DeviceRepoUrl, characteristicId)
 	if err != nil {
 		t.Error(err)
 		return
@@ -80,7 +80,7 @@ func TestMultipleProtocolSegments(t *testing.T) {
 
 	//time.Sleep(10 * time.Second)
 
-	c, err := client.New(brokerUrlForClients, config.DeviceManagerUrl, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname", []client.DeviceRepresentation{
+	c, err := client.New(brokerUrlForClients, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname", []client.DeviceRepresentation{
 		{
 			Name:    "test1",
 			Uri:     "test1",
@@ -184,9 +184,9 @@ func TestMultipleProtocolSegments(t *testing.T) {
 	}
 }
 
-func createMultiProtocolSegmentDeviceType(conf configuration.Config, managerUrl string, characteristicId string) (typeId string, serviceId string, serviceTopic string, err error) {
+func createMultiProtocolSegmentDeviceType(conf configuration.Config, deviceRepoUrl string, characteristicId string) (typeId string, serviceId string, serviceTopic string, err error) {
 	protocol := model.Protocol{}
-	err = adminjwt.PostJSON(managerUrl+"/protocols", model.Protocol{
+	err = adminjwt.PostJSON(deviceRepoUrl+"/protocols", model.Protocol{
 		Name:             conf.Protocol,
 		Handler:          conf.Protocol,
 		ProtocolSegments: []model.ProtocolSegment{{Name: "metrics"}, {Name: "other_seg"}},
@@ -198,7 +198,7 @@ func createMultiProtocolSegmentDeviceType(conf configuration.Config, managerUrl 
 	time.Sleep(10 * time.Second)
 
 	devicetype := model.DeviceType{}
-	err = adminjwt.PostJSON(managerUrl+"/device-types", model.DeviceType{
+	err = adminjwt.PostJSON(deviceRepoUrl+"/device-types", model.DeviceType{
 		Name: "foo",
 		Services: []model.Service{
 			{

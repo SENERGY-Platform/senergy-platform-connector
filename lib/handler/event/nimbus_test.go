@@ -328,9 +328,8 @@ func TestHandleWmbusEvent(t *testing.T) {
 	}
 
 	connector, err := platform_connector_lib.New(platform_connector_lib.Config{
-		AuthEndpoint:     config.AuthEndpoint,
-		DeviceManagerUrl: config.DeviceManagerUrl,
-		DeviceRepoUrl:    config.DeviceRepoUrl,
+		AuthEndpoint:  config.AuthEndpoint,
+		DeviceRepoUrl: config.DeviceRepoUrl,
 	})
 	if err != nil {
 		t.Error(err)
@@ -485,9 +484,8 @@ func newWmbusTestDevice(t *testing.T, msg model.EncryptedMessage, attributes []m
 		t.Fatal(err)
 	}
 	connector, err := platform_connector_lib.New(platform_connector_lib.Config{
-		AuthEndpoint:     config.AuthEndpoint,
-		DeviceManagerUrl: config.DeviceManagerUrl,
-		DeviceRepoUrl:    config.DeviceRepoUrl,
+		AuthEndpoint:  config.AuthEndpoint,
+		DeviceRepoUrl: config.DeviceRepoUrl,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -522,22 +520,22 @@ func newWmbusTestDevice(t *testing.T, msg model.EncryptedMessage, attributes []m
 	return handler, token, device, event
 }
 
-// readStoredAttributes reads the attributes from the device-manager mock, bypassing the device cache.
+// readStoredAttributes reads the attributes from the device-repository mock, bypassing the device cache.
 func readStoredAttributes(t *testing.T, handler *Handler, token security.JwtToken, deviceId string) []models.Attribute {
 	t.Helper()
 	stored := models.Device{}
-	err := token.GetJSON(handler.config.DeviceManagerUrl+"/devices/"+url.PathEscape(deviceId), &stored)
+	err := token.GetJSON(handler.config.DeviceRepoUrl+"/devices/"+url.PathEscape(deviceId), &stored)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return stored.Attributes
 }
 
-// writeStoredAttributes replaces the attributes in the device-manager mock, bypassing the device cache.
+// writeStoredAttributes replaces the attributes in the device-repository mock, bypassing the device cache.
 func writeStoredAttributes(t *testing.T, handler *Handler, token security.JwtToken, device models.Device, attributes []models.Attribute) {
 	t.Helper()
 	device.Attributes = attributes
-	err := token.PutJSON(handler.config.DeviceManagerUrl+"/devices/"+url.PathEscape(device.Id), device, nil)
+	err := token.PutJSON(handler.config.DeviceRepoUrl+"/devices/"+url.PathEscape(device.Id), device, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -619,7 +617,7 @@ func TestDecryptionStatusWrittenOnce(t *testing.T) {
 		t.Fatalf("expected wmbus/key-ok to be set, got %#v", attributes)
 	}
 
-	// remove wmbus/key-ok in the device-manager only, to observe whether the next telegram writes it again
+	// remove wmbus/key-ok in the device-repository only, to observe whether the next telegram writes it again
 	writeStoredAttributes(t, handler, token, device, slices.DeleteFunc(attributes, func(attr models.Attribute) bool { return attr.Key == keyOkAttr.Key }))
 
 	// a different user avoids the deduplication, so the decryption status is evaluated again

@@ -91,14 +91,14 @@ func TestEventSubscribe4(t *testing.T) {
 		t.Error(err)
 		return
 	}
-	deviceTypeId, _, _, _, _, err := createDeviceType(config, config.DeviceManagerUrl, characteristicId, nil)
+	deviceTypeId, _, _, _, _, err := createDeviceType(config, config.DeviceRepoUrl, characteristicId, nil)
 	if err != nil {
 		t.Error(err)
 		return
 	}
 
 	newClient := func(user string, devices []client.DeviceRepresentation) *client.Client {
-		c, err := client.New(brokerUrlForClients, config.DeviceManagerUrl, config.DeviceRepoUrl, config.AuthEndpoint, user, user, "", "testname-"+user, devices, authenticationMethod, mqttVersion, client.OwnerInTopicDefault, nil)
+		c, err := client.New(brokerUrlForClients, config.DeviceRepoUrl, config.AuthEndpoint, user, user, "", "testname-"+user, devices, authenticationMethod, mqttVersion, client.OwnerInTopicDefault, nil)
 		if err != nil {
 			t.Error(err)
 			return nil

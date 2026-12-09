@@ -43,8 +43,7 @@ type ConfigStruct struct {
 	FatalKafkaError    bool
 	Protocol           string
 
-	DeviceManagerUrl string
-	DeviceRepoUrl    string
+	DeviceRepoUrl string
 
 	AuthClientId             string `config:"secret"` //keycloak-client
 	AuthClientSecret         string `config:"secret"` //keycloak-secret

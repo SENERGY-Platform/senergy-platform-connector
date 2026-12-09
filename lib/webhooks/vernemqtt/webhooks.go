@@ -81,7 +81,6 @@ func removeSecretsFromString(config platform_connector_lib.Config, input string)
 	output := input
 	secrets := map[string]string{
 		config.DeviceRepoUrl:            "device-repository",
-		config.DeviceManagerUrl:         "device-manager",
 		config.PermissionsV2Url:         "permissions-v2",
 		config.KafkaUrl:                 "kafka",
 		config.AuthClientSecret:         "***",

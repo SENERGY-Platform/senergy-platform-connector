@@ -42,7 +42,7 @@ func getHash(representations []DeviceRepresentation) string {
 }
 
 func (this *Client) provisionHub(token security.JwtToken) (isNew bool, err error) {
-	iotClient := iot.New(this.deviceManagerUrl, this.deviceRepoUrl, "", slog.Default())
+	iotClient := iot.New(this.deviceRepoUrl, "", slog.Default())
 	hash := getHash(this.devices)
 	exists := false
 	deviceUris := []string{}
@@ -82,7 +82,7 @@ func (this *Client) provisionHub(token security.JwtToken) (isNew bool, err error
 }
 
 func (this *Client) provisionDevices(token security.JwtToken) (newDevices bool, err error) {
-	iotClient := iot.New(this.deviceManagerUrl, this.deviceRepoUrl, "", slog.Default())
+	iotClient := iot.New(this.deviceRepoUrl, "", slog.Default())
 	for _, device := range this.devices {
 		_, err := iotClient.GetDeviceByLocalId(device.Uri, token)
 		if err != nil && !errors.Is(err, security.ErrorNotFound) {
@@ -102,6 +102,6 @@ func (this *Client) provisionDevices(token security.JwtToken) (newDevices bool, 
 }
 
 func (this *Client) createIotDevice(representation DeviceRepresentation, token security.JwtToken) (device model.Device, err error) {
-	err = token.PostJSON(this.deviceManagerUrl+"/devices", model.Device{LocalId: representation.Uri, DeviceTypeId: representation.IotType, Name: representation.Name}, &device)
+	err = token.PostJSON(this.deviceRepoUrl+"/devices", model.Device{LocalId: representation.Uri, DeviceTypeId: representation.IotType, Name: representation.Name}, &device)
 	return
 }

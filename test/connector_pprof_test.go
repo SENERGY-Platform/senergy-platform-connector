@@ -84,13 +84,13 @@ func TestWithPProf(t *testing.T) {
 		t.Error(err)
 		return
 	}
-	deviceTypeId, _, _, _, _, err := createDeviceType(config, config.DeviceManagerUrl, characteristicId, nil)
+	deviceTypeId, _, _, _, _, err := createDeviceType(config, config.DeviceRepoUrl, characteristicId, nil)
 	if err != nil {
 		t.Error(err)
 		return
 	}
 
-	c, err := client.New(brokerUrlForClients, config.DeviceManagerUrl, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname", []client.DeviceRepresentation{
+	c, err := client.New(brokerUrlForClients, config.DeviceRepoUrl, config.AuthEndpoint, "sepl", "sepl", "", "testname", []client.DeviceRepresentation{
 		{
 			Name:    "test1",
 			Uri:     "test1",

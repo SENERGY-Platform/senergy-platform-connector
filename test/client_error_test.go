@@ -67,7 +67,7 @@ func TestClientErrorReachesTheOwnerByUserId(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	c, err := client.NewWithoutProvisioning(brokerUrlForClients, config.DeviceManagerUrl, config.DeviceRepoUrl, config.AuthEndpoint, auth.DistinctIdUserName, auth.DistinctIdUserName, "", "testname", nil, client.MQTT4, client.OwnerInTopicDefault)
+	c, err := client.NewWithoutProvisioning(brokerUrlForClients, config.DeviceRepoUrl, config.AuthEndpoint, auth.DistinctIdUserName, auth.DistinctIdUserName, "", "testname", nil, client.MQTT4, client.OwnerInTopicDefault)
 	if err != nil {
 		t.Fatal(err)
 	}

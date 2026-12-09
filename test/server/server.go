@@ -126,9 +126,9 @@ func NewWithBrokerOptions(ctx context.Context, wg *sync.WaitGroup, startConfig c
 	config.MqttBroker = brokerUrlForConnector
 
 	//transform local-address to address in docker container
-	deviceManagerUrlStruct := strings.Split(config.DeviceManagerUrl, ":")
-	deviceManagerUrl := "http://" + hostIp + ":" + deviceManagerUrlStruct[len(deviceManagerUrlStruct)-1]
-	log.Println("DEBUG: semantic url transformation:", config.DeviceManagerUrl, "-->", deviceManagerUrl)
+	deviceRepoUrlStruct := strings.Split(config.DeviceRepoUrl, ":")
+	deviceRepoUrl := "http://" + hostIp + ":" + deviceRepoUrlStruct[len(deviceRepoUrlStruct)-1]
+	log.Println("DEBUG: semantic url transformation:", config.DeviceRepoUrl, "-->", deviceRepoUrl)
 
 	err = lib.Start(ctx, config, event.NewTestWaitingRoom())
 	if err != nil {

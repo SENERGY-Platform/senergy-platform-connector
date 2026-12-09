@@ -59,7 +59,6 @@ func Mock(config configuration.Config, ctx context.Context, useKafka bool) (m *M
 		return m, err
 	}
 	server.Start()
-	config.DeviceManagerUrl = server.URL
 	config.DeviceRepoUrl = server.URL
 	go func() {
 		<-ctx.Done()
@@ -201,7 +200,7 @@ func (this *Controller) PublishDeviceUpdate(id string, device model.Device) (res
 	return device, nil, 200
 }
 
-// PublishDeviceAttributesUpdate mirrors the device-manager: with origins, the stored attributes of other origins are kept
+// PublishDeviceAttributesUpdate mirrors the device-repository: with origins, the stored attributes of other origins are kept
 // and only attributes of these origins are taken from the request.
 func (this *Controller) PublishDeviceAttributesUpdate(id string, attributes []model.Attribute, origins []string) (result interface{}, err error, code int) {
 	this.mux.Lock()
