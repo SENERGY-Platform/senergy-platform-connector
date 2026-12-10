@@ -14,7 +14,7 @@ require (
 	github.com/RyanCarrier/dijkstra v1.4.0 // indirect
 	github.com/SENERGY-Platform/analytics-fog-lib v1.1.29 // indirect
 	github.com/SENERGY-Platform/connection-check-v2/lib v0.0.2 // indirect
-	github.com/SENERGY-Platform/converter v0.0.19 // indirect
+	github.com/SENERGY-Platform/converter v0.0.33 // indirect
 	github.com/SENERGY-Platform/developer-notifications v0.0.10 // indirect
 	github.com/SENERGY-Platform/device-repository v1.0.0 // indirect
 	github.com/SENERGY-Platform/gin-middleware v0.14.5 // indirect
