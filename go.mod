@@ -12,7 +12,7 @@ require (
 	github.com/SENERGY-Platform/mgw-wmbus-dc v0.0.12
 	github.com/SENERGY-Platform/models/go v0.0.0-20261124133222-4fa8ec1f8523
 	github.com/SENERGY-Platform/permissions-v2 v1.2.1
-	github.com/SENERGY-Platform/platform-connector-lib v0.0.0-20261209115529-c2116de83a78
+	github.com/SENERGY-Platform/platform-connector-lib v0.0.0-20261210112444-c432a896444a
 	github.com/SENERGY-Platform/service-commons v0.0.0-20261209082138-e19d6c29eeec
 	github.com/eclipse/paho.golang v0.24.0
 	github.com/eclipse/paho.mqtt.golang v1.5.2

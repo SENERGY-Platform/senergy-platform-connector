@@ -41,7 +41,7 @@ func GetQueuedCommandHandler(ctx context.Context, correlationservice *correlatio
 	for i := int64(0); i < config.CommandWorkerCount; i++ {
 		go func() {
 			for msg := range queue {
-				err := handler(msg.commandRequest, msg.requestMsg, msg.t)
+				err := handler(ctx, msg.commandRequest, msg.requestMsg, msg.t)
 				if err != nil {
 					config.GetLogger().Error("unable to handle command", "error", err)
 				}
@@ -52,7 +52,7 @@ func GetQueuedCommandHandler(ctx context.Context, correlationservice *correlatio
 		<-ctx.Done()
 		close(queue)
 	}()
-	return func(commandRequest model.ProtocolMsg, requestMsg platform_connector_lib.CommandRequestMsg, t time.Time) (err error) {
+	return func(_ context.Context, commandRequest model.ProtocolMsg, requestMsg platform_connector_lib.CommandRequestMsg, t time.Time) (err error) {
 		defer func() {
 			if r := recover(); r != nil {
 				err = errors.New(fmt.Sprint(r))
@@ -68,7 +68,7 @@ func GetQueuedCommandHandler(ctx context.Context, correlationservice *correlatio
 }
 
 func GetCommandHandler(correlationservice *correlation.CorrelationService, mqtt Mqtt, config configuration.Config) platform_connector_lib.AsyncCommandHandler {
-	return func(commandRequest model.ProtocolMsg, requestMsg platform_connector_lib.CommandRequestMsg, t time.Time) (err error) {
+	return func(_ context.Context, commandRequest model.ProtocolMsg, requestMsg platform_connector_lib.CommandRequestMsg, t time.Time) (err error) {
 		commandRequest.Trace = append(commandRequest.Trace, model.Trace{
 			Timestamp: time.Now().UnixNano(),
 			TimeUnit:  "unix_nano",
