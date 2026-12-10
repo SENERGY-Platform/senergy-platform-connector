@@ -195,6 +195,10 @@ type ConfigStruct struct {
 	WmbusmetersExecutable    string
 	WmbusmetersDriversDir    string
 
+	//WaitForClusterRouting is waited before the service starts, so that cluster routing and DNS can settle;
+	//a duration string like "5s". Empty or "-" starts at once.
+	WaitForClusterRouting string
+
 	LogLevel string
 	logger   *slog.Logger
 }

@@ -1,4 +1,5 @@
 {
+    "WaitForClusterRouting": "",
     "WebhookPort": "8080",
     "HttpCommandConsumerPort": "8081",
     "Protocol": "connector",
