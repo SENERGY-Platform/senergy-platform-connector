@@ -3,7 +3,7 @@ module asyncapi-gen
 go 1.27
 
 require (
-	github.com/SENERGY-Platform/platform-connector-lib v0.0.0-20261202095957-931d8f56c675
+	github.com/SENERGY-Platform/platform-connector-lib v0.0.0-20261210112444-c432a896444a
 	github.com/SENERGY-Platform/senergy-platform-connector v0.2.8
 	github.com/swaggest/go-asyncapi v0.9.0
 )
@@ -14,16 +14,16 @@ require (
 	github.com/RyanCarrier/dijkstra v1.4.0 // indirect
 	github.com/SENERGY-Platform/analytics-fog-lib v1.1.29 // indirect
 	github.com/SENERGY-Platform/connection-check-v2/lib v0.0.2 // indirect
-	github.com/SENERGY-Platform/converter v0.0.33 // indirect
+	github.com/SENERGY-Platform/converter v0.0.34 // indirect
 	github.com/SENERGY-Platform/developer-notifications v0.0.10 // indirect
 	github.com/SENERGY-Platform/device-repository v1.0.0 // indirect
 	github.com/SENERGY-Platform/gin-middleware v0.14.5 // indirect
 	github.com/SENERGY-Platform/go-service-base/struct-logger v0.8.2 // indirect
 	github.com/SENERGY-Platform/mgw-cloud-proxy/cert-manager/lib v0.0.4 // indirect
 	github.com/SENERGY-Platform/mgw-wmbus-dc v0.0.12 // indirect
-	github.com/SENERGY-Platform/models/go v0.0.0-20261124133222-4fa8ec1f8523 // indirect
-	github.com/SENERGY-Platform/permissions-v2 v1.2.1 // indirect
-	github.com/SENERGY-Platform/service-commons v0.0.0-20261201094949-965e4db3037c // indirect
+	github.com/SENERGY-Platform/models/go v0.0.0-20261210081758-236b35840102 // indirect
+	github.com/SENERGY-Platform/permissions-v2 v1.3.1 // indirect
+	github.com/SENERGY-Platform/service-commons v0.0.0-20261209082138-e19d6c29eeec // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/bradfitz/gomemcache v0.0.0-20260422231931-4d751bb6e37c // indirect
 	github.com/bytedance/gopkg v0.1.4 // indirect
